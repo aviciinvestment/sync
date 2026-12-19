@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SYNC — Avatar Starter Test</title>
+  <style>
+    :root { color-scheme: dark; font-family: Inter, system-ui, Arial, sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #101827; color: #eef3fb; }
+    header { padding: 18px 22px; background: #172337; border-bottom: 1px solid #2a3b54; }
+    header h1 { margin: 0; font-size: 21px; letter-spacing: .08em; }
+    header p { margin: 6px 0 0; color: #aab8cc; font-size: 13px; }
+    main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; padding: 16px; max-width: 1400px; margin: auto; }
+    #stage { height: min(78vh, 760px); min-height: 420px; background: radial-gradient(ellipse at 50% 35%, #34445c, #141e2d 70%); border: 1px solid #34465f; border-radius: 14px; overflow: hidden; position: relative; }
+    #stage canvas { display: block; width: 100%; height: 100%; }
+    aside { background: #172337; border: 1px solid #2a3b54; border-radius: 14px; padding: 16px; align-self: start; }
+    h2 { margin: 0 0 14px; font-size: 16px; }
+    label { display: block; font-size: 12px; color: #b6c4d8; margin: 14px 0 6px; }
+    select, button, input[type=file] { width: 100%; border: 1px solid #40536e; background: #202f45; color: #f5f8fc; border-radius: 8px; padding: 10px; }
+    button { cursor: pointer; font-weight: 600; }
+    button:hover { background: #2b405e; }
+    .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+    input[type=range] { width: 100%; }
+    #status { font-size: 12px; color: #b6c4d8; line-height: 1.5; overflow-wrap: anywhere; margin-top: 14px; }
+    .hint { font-size: 12px; color: #91a4bd; line-height: 1.55; margin-top: 16px; }
+    #drop { position: absolute; inset: auto 12px 12px 12px; text-align: center; color: #d9e4f4; font-size: 12px; background: #101827bb; border: 1px dashed #7086a5; border-radius: 8px; padding: 8px; pointer-events: none; }
+    @media (max-width: 800px) { main { grid-template-columns: 1fr; } #stage { height: 60vh; min-height: 360px; } }
+  </style>
+</head>
+<body>
+<header>
+  <h1>SYNC / AVATAR TEST BENCH</h1>
+  <p>Prototype GLB viewer — test loading, animation playback and the future AI-to-avatar handoff.</p>
+</header>
+<main>
+  <section id="stage" aria-label="3D avatar viewer">
+    <div id="drop">Drag and drop another .glb file here to test a replacement avatar</div>
+  </section>
+  <aside>
+    <h2>Animation controls</h2>
+    <label for="clip">Animation clip</label>
+    <select id="clip"><option>Loading avatar…</option></select>
+    <div class="buttons">
+      <button id="play">Play</button>
+      <button id="stop">Stop</button>
+    </div>
+    <label for="speed">Playback speed: <span id="speedValue">1.0×</span></label>
+    <input id="speed" type="range" min="0.25" max="2" step="0.05" value="1" />
+    <label for="file">Load another GLB</label>
+    <input id="file" type="file" accept=".glb,.gltf" />
+    <div id="status">Starting viewer…</div>
+    <p class="hint">
+      Mouse: drag to orbit, scroll to zoom. This prototype is for software integration testing only.
+      Its sample hand motions are not verified Nigerian Sign Language.
+    </p>
+  </aside>
+</main>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
+
+const stage = document.querySelector('#stage');
+const statusEl = document.querySelector('#status');
+const clipSelect = document.querySelector('#clip');
+const speed = document.querySelector('#speed');
+const speedValue = document.querySelector('#speedValue');
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x182438);
+const camera = new THREE.PerspectiveCamera(35, 1, 0.01, 100);
+camera.position.set(0, 1.2, 4.2);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+stage.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xddeaff, 0x344052, 2.0));
+const key = new THREE.DirectionalLight(0xffffff, 2.5);
+key.position.set(3, 5, 4); scene.add(key);
+const fill = new THREE.DirectionalLight(0x9bbdff, 1.0);
+fill.position.set(-4, 2, -3); scene.add(fill);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 1, 0);
+controls.enableDamping = true;
+
+let avatar = null, mixer = null, actions = [], activeAction = null, clock = new THREE.Clock();
+const loader = new GLTFLoader();
+
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+  renderer.setSize(w, h, false);
+}
+new ResizeObserver(resize).observe(stage);
+resize();
+
+function frameObject(object) {
+  const box = new THREE.Box3().setFromObject(object);
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  const maxDim = Math.max(size.x, size.y, size.z, 1);
+  const distance = maxDim / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) * 1.45;
+  camera.position.set(center.x, center.y + size.y * 0.04, center.z + distance);
+  camera.near = Math.max(0.01, distance / 100);
+  camera.far = distance * 100;
+  camera.updateProjectionMatrix();
+  controls.target.copy(center);
+  controls.update();
+}
+
+function loadAvatar(input) {
+  statusEl.textContent = 'Loading GLB…';
+  const onLoaded = (gltf) => {
+    if (avatar) {
+      scene.remove(avatar);
+      mixer?.stopAllAction();
+      mixer = null;
+    }
+    avatar = gltf.scene;
+    scene.add(avatar);
+    frameObject(avatar);
+    mixer = new THREE.AnimationMixer(avatar);
+    actions = gltf.animations.map(clip => ({ clip, action: mixer.clipAction(clip) }));
+    clipSelect.innerHTML = '';
+    if (!actions.length) {
+      clipSelect.add(new Option('No animation clips found', ''));
+    } else {
+      actions.forEach((item, i) => clipSelect.add(new Option(item.clip.name || `Clip ${i+1}`, String(i))));
+      clipSelect.value = '0';
+      playSelected();
+    }
+    const names = actions.map(a => a.clip.name).join(', ') || 'none';
+    statusEl.textContent = `Loaded successfully. Animation clips (${actions.length}): ${names}`;
+  };
+  const onError = (err) => {
+    console.error(err);
+    statusEl.textContent = 'Could not load this model. Check that it is a valid GLB/glTF file.';
+  };
+  if (input instanceof File) {
+    const url = URL.createObjectURL(input);
+    loader.load(url, gltf => { onLoaded(gltf); URL.revokeObjectURL(url); }, undefined, err => { onError(err); URL.revokeObjectURL(url); });
+  } else {
+    loader.load(input, onLoaded, undefined, onError);
+  }
+}
+
+function playSelected() {
+  if (!mixer || clipSelect.value === '') return;
+  const index = Number(clipSelect.value);
+  const item = actions[index];
+  if (!item) return;
+  if (activeAction && activeAction !== item.action) activeAction.fadeOut(0.2);
+  activeAction = item.action;
+  activeAction.reset().fadeIn(0.2).play();
+  activeAction.setLoop(THREE.LoopRepeat, Infinity);
+  activeAction.timeScale = Number(speed.value);
+  statusEl.textContent = `Playing: ${item.clip.name}`;
+}
+
+clipSelect.addEventListener('change', playSelected);
+document.querySelector('#play').addEventListener('click', playSelected);
+document.querySelector('#stop').addEventListener('click', () => {
+  mixer?.stopAllAction(); activeAction = null;
+  statusEl.textContent = 'Animation stopped.';
+});
+speed.addEventListener('input', () => {
+  speedValue.textContent = `${Number(speed.value).toFixed(2)}×`;
+  if (activeAction) activeAction.timeScale = Number(speed.value);
+});
+document.querySelector('#file').addEventListener('change', e => {
+  if (e.target.files[0]) loadAvatar(e.target.files[0]);
+});
+stage.addEventListener('dragover', e => e.preventDefault());
+stage.addEventListener('drop', e => {
+  e.preventDefault();
+  const file = [...e.dataTransfer.files].find(f => /\.glb$/i.test(f.name));
+  if (file) loadAvatar(file);
+});
+
+function animate() {
+  requestAnimationFrame(animate);
+  const delta = Math.min(clock.getDelta(), 0.05);
+  mixer?.update(delta);
+  controls.update();
+  renderer.render(scene, camera);
+}
+animate();
+loadAvatar('./assets/sync_avatar.glb');
+</script>
+</body>
+</html>

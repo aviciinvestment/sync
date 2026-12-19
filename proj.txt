@@ -1,0 +1,250 @@
+# TASK: INTEGRATE THE SYNC 3D AVATAR STARTER KIT INTO THE EXISTING APPLICATION
+
+Act as a senior Next.js engineer, Three.js developer and 3D character integration specialist.
+
+I have attached `SYNC_Avatar_Starter_Kit.zip` to this project. Your responsibility is to inspect the ZIP, understand its contents and integrate its 3D avatar into my EXISTING SYNC application.
+
+Do not create a separate application. Do not redesign my existing UI. Do not replace existing functionality unnecessarily.
+
+The goal is to make the supplied avatar a working part of the SYNC translation experience.
+
+## 1. FIRST: INSPECT THE PROJECT
+
+Before changing anything:
+
+1. Inspect the entire existing project structure.
+2. Identify the framework, dependencies, routing structure, styling system and current translation interface.
+3. Inspect `SYNC_Avatar_Starter_Kit.zip`.
+4. Read its README.md and INTEGRATION_NOTES.md.
+5. Inspect the supplied GLB and identify its skeleton, available animation clips and relevant technical properties.
+6. Inspect the existing viewer implementation to understand how the GLB is loaded and animated.
+7. Identify the best location in the existing application to integrate the avatar.
+
+Do not make assumptions about my existing components. Understand the codebase first.
+
+## 2. EXTRACT AND ORGANISE THE AVATAR ASSET
+
+Extract the ZIP and organise the necessary assets inside the existing project.
+
+Use a clean structure similar to:
+
+public/
+  assets/
+    avatars/
+      sync_avatar.glb
+
+Keep the original starter kit and its documentation available in the project where appropriate.
+
+Do not modify or corrupt the original GLB.
+
+The GLB must be served locally by the application rather than depending on an external file-hosting service.
+
+## 3. IMPLEMENT THE AVATAR RENDERER
+
+Build a reusable avatar component using:
+
+- Three.js
+- React Three Fiber
+- @react-three/drei
+- GLTFLoader through useGLTF where appropriate.
+
+Suggested component:
+
+`AvatarStage.tsx`
+
+The component must:
+
+- Load `sync_avatar.glb`.
+- Render the avatar inside the existing SYNC interface.
+- Display the complete character without cropping important body parts.
+- Maintain appropriate lighting and camera positioning.
+- Support responsive layouts.
+- Work on desktop and mobile.
+- Handle loading states.
+- Handle missing or invalid GLB files gracefully.
+- Avoid unnecessary repeated model loading.
+- Dispose of resources correctly where appropriate.
+
+Do not create an unnecessarily complex 3D environment. The character should remain the visual focus.
+
+## 4. IMPLEMENT ANIMATION CONTROLS
+
+Create a reusable animation controller.
+
+Suggested component:
+
+`AvatarAnimationController.ts`
+
+Read the actual animation names from the GLB at runtime. Do not hardcode assumed clip names without checking the asset.
+
+The supplied starter kit includes these expected demonstration clips:
+
+- Idle_Breathing
+- Blink
+- Head_Gentle_Movement
+- Hand_Open
+- Hand_Close
+- Finger_Articulation
+- Thumb_Articulation
+- Two_Hand_Articulation
+- Basic_Articulation_Demo
+- Jaw_Open_Close
+- Brow_Expression
+
+Implement:
+
+- Idle animation where appropriate.
+- Play and stop.
+- Animation selection for development/testing.
+- Playback speed control.
+- Proper animation transitions and cleanup.
+- Ability to switch between clips without restarting the entire application.
+
+Use THREE.AnimationMixer or the appropriate React Three Fiber animation approach.
+
+Do not allow multiple conflicting animation loops to run simultaneously.
+
+## 5. INTEGRATE INTO THE EXISTING SYNC TRANSLATION PAGE
+
+This is the most important part.
+
+Find the existing text translation interface.
+
+Integrate the 3D avatar into the translation results area so that the user can see the avatar when interacting with the translation feature.
+
+Preserve the existing design language:
+
+- Soft lavender and purple gradients.
+- White rounded cards.
+- Clean typography.
+- Spacious layout.
+- Premium, modern accessibility-focused appearance.
+
+The avatar should be positioned naturally within the translation result area.
+
+The user should not feel that they have left SYNC to access a separate 3D viewer.
+
+## 6. CREATE A DEVELOPMENT TESTING MODE
+
+Add a development-only testing interface that allows me to inspect the avatar independently of real translations.
+
+It should provide:
+
+- Animation dropdown.
+- Play button.
+- Stop button.
+- Playback speed selector.
+- Reset to idle.
+- Camera reset.
+- Optional model rotation controls.
+
+This testing interface must be clearly identified as a development/testing feature.
+
+Do not expose these technical controls unnecessarily in the normal user experience.
+
+## 7. PREPARE THE TRANSLATION-TO-ANIMATION PIPELINE
+
+Keep the following architecture separate:
+
+A. Text input:
+Receives the user's written English text.
+
+B. NSL translation service:
+Will eventually convert English into a linguistically validated NSL representation.
+
+C. Animation sequence:
+Receives a structured sequence of validated animation identifiers, timing and transition information.
+
+D. Avatar animation controller:
+Plays the requested animations on the 3D avatar.
+
+E. Avatar renderer:
+Displays the animated character.
+
+Design the interfaces so the future AI translation backend can communicate with the avatar controller without rewriting the 3D rendering component.
+
+An illustrative future animation response could look like:
+
+{
+  "translation_id": "example-001",
+  "status": "demo_only",
+  "animation_sequence": [
+    {
+      "animation_id": "validated_animation_id",
+      "duration": 1.5
+    }
+  ]
+}
+
+This is an architectural example, not an actual NSL translation.
+
+Do not invent sign-language animations or pretend that the current demonstration clips are Nigerian Sign Language.
+
+If the user submits text that has no validated translation, show an appropriate unsupported/demo message instead of playing an arbitrary animation.
+
+## 8. TESTING REQUIREMENTS
+
+After implementation, test the following:
+
+1. The Next.js application starts successfully.
+2. The avatar GLB loads successfully.
+3. The character is visible on the translation page.
+4. The character can be viewed at an appropriate camera angle.
+5. The animation list is populated from the GLB.
+6. Idle animation works.
+7. Hand_Open works.
+8. Hand_Close works.
+9. Finger_Articulation works.
+10. Thumb_Articulation works.
+11. Two_Hand_Articulation works.
+12. Jaw_Open_Close works.
+13. Brow_Expression works.
+14. Playback speed changes work.
+15. Switching between animations works.
+16. The avatar remains functional on mobile.
+17. There are no critical console errors.
+18. Existing application features still work.
+
+If a clip is missing or does not work, report it accurately instead of pretending the test passed.
+
+## 9. PERFORMANCE
+
+The application should remain responsive.
+
+Implement:
+
+- Appropriate canvas sizing.
+- Efficient rendering.
+- Reasonable pixel ratio limits on mobile.
+- Proper loading states.
+- Avoidance of unnecessary component re-renders.
+- Appropriate cleanup of Three.js resources.
+- Lazy loading of the 3D avatar if it improves the initial page load.
+
+Do not compromise the existing application performance for unnecessary 3D effects.
+
+## 10. DELIVERABLES
+
+When finished, provide:
+
+1. The integrated avatar inside the existing SYNC application.
+2. A reusable AvatarStage component.
+3. A reusable animation controller.
+4. A development testing interface.
+5. The correct local GLB asset path.
+6. A working connection between the translation interface and avatar animation layer.
+7. A list of files created or modified.
+8. A summary of all tests performed and their actual results.
+9. A list of remaining limitations.
+
+IMPORTANT:
+
+- Work directly in the existing project.
+- Preserve the current UI and existing functionality.
+- Do not create a new application.
+- Do not use fabricated NSL translations.
+- Do not treat the demonstration animations as actual sign language.
+- Do not claim successful integration without running and testing the application.
+- If something fails, investigate and fix it before reporting completion.
+
+Start by inspecting the project and ZIP. Then implement the integration systematically.
