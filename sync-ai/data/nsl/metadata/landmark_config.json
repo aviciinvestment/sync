@@ -1,0 +1,12 @@
+{
+  "hand_landmarks": 21,
+  "pose_landmarks": 33,
+  "face_landmarks": 478,
+  "coordinate_dimensions": 3,
+  "include_hands": true,
+  "include_pose": true,
+  "include_face": true,
+  "include_timestamps": true,
+  "coordinate_system": "normalized",
+  "model": "MediaPipe Holistic"
+}
