@@ -1,0 +1,42 @@
+
+{
+  "dictionary_version": "1.0",
+  "language": "Nigerian Sign Language",
+  "language_code": "nsl",
+  "signs": [
+    {
+      "sign_id": "NSL_GREETINGS_001",
+      "gloss": "HELLO",
+      "category": "GREETINGS",
+      "english_meanings": [
+        "hello",
+        "greeting"
+      ],
+      "description": "",
+      "hand_configuration": {
+        "expected_hands": 2,
+        "dominant_hand": null
+      },
+      "linguistic_information": {
+        "movement": "",
+        "location": "",
+        "facial_expression": "",
+        "body_posture": "",
+        "non_manual_markers": ""
+      },
+      "regional_variants": [],
+      "signer_ids": [
+        "SIGNER_001"
+      ],
+      "recording_ids": [
+        "SIGNER_001_HELLO_001"
+      ],
+      "linguistic_review": {
+        "status": "pending",
+        "reviewer_id": null,
+        "review_date": null,
+        "notes": ""
+      }
+    }
+  ]
+}
