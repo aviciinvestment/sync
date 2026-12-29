@@ -1,0 +1,63 @@
+﻿# SYNC ASR validation & microphone repair report (part.txt)
+
+## 1) Root cause of microphone problem (frontend/src/pages/Conversation.tsx)
+- **No MediaRecorder feature/MIME compatibility checks**: assumed `MediaRecorder` exists and used webm/opus only; on unsupported browsers this fails unpredictably.
+- **No secure-context/permission-state handling**: didn’t check `window.isSecureContext` or surface `NotAllowedError`/`NotFoundError`/`NotReadableError` distinctly; users saw generic failure.
+- **Recorder lifecycle gaps**: no `recorder.onerror`; no `recorder.start(timeslice)` (some browsers delay/omit `dataavailable` without timeslice); no guard for empty blob/zero-size capture; stop didn’t handle inactive recorder safely.
+- **Stream/timer cleanup issues**: tracks were only stopped in `onstop` (leak if start/onerror path differed); no unmount cleanup; duration not tracked.
+- **No playback/retake/submit gating**: recorded audio URL wasn’t created for playback before submission; no retake; submit allowed during recording.
+- **File/format handling**: filename/extension guessed from limited mime cases; selected upload file had no playback URL.
+
+## 2) Files modified
+- `frontend/src/pages/Conversation.tsx` (microphone fix + UI states/playback/retake/duration/cleanup)
+- `backend/app/services/asr.py` (Groq provider already added earlier; kept intact)
+- `.env.example` (Groq config documented)
+- `.gitignore` (ignore `.env`)
+- `docs/asr_evaluation/*` (manifest, CSV, summary, actual transcripts, downloaded public samples)
+- `part_finished.txt` (this report)
+
+## 3) Fixes implemented
+- Added checks: secure context, `getUserMedia`, `MediaRecorder`, MIME support via `MediaRecorder.isTypeSupported()` (webm/opus, webm, ogg/opus, mp4 fallback).
+- Proper mic flow: request stream with echoCancellation/noiseSuppression/autoGainControl; `start(250ms)` timeslice; collect chunks; `onstop` builds Blob+File with correct MIME/extension; `onerror` handled.
+- Cleanup: stops all tracks on stop/error/unmount; clears interval timer; revokes object URLs.
+- UI: microphone permission status, recording status, recording duration timer, stop control, audio playback before submission, retake button, submit/transcribe buttons disabled while recording/busy, clear errors for denied/no-device/in-use/insecure-context/unsupported.
+- Upload path also supports playback before submit; backend endpoint unchanged (`/audio/transcribe`, `/voice-notes/translate` multipart `file`).
+
+## 4) Actual microphone test results
+- **Automated/browser-hardware mic test NOT run** (this environment has no interactive browser + real microphone device to grant permission). Code-path inspected and TypeScript build passes (`npx tsc -b`).
+- What was verified: frontend builds; MediaRecorder/getUserMedia logic present with explicit permission/error states; upload/transcribe end-to-end works against backend.
+- **Not claimed:** “microphone works in actual browser” — requires manual browser test on localhost/HTTPS with a real mic.
+
+## 5) Actual Groq transcription results (real API calls)
+Groq config confirmed: `SYNC_ASR_PROVIDER=groq`, model `whisper-large-v3-turbo`, endpoint `https://api.groq.com/openai/v1/audio/transcriptions`, key from env.
+
+Public Nigerian-accent English WAV samples (Hurston-1 HF Space; no private recordings collected). Actual returned transcripts:
+1. `ng_female_01.wav` (3.24s, 3.73s proc): “Take a deep breath and tell me when the pain started.” (English)
+2. `ng_male_01.wav` (4.14s, 2.09s proc): “That's wonderful news. Congratulations to the whole team.” (English)
+3. `ng_igbo_female_01.wav` (3.68s, 2.32s proc): "understand let me check what we can do about that" (English)
+4. `ng_igbo_male_01.wav` (3.94s, 2.68s proc): "The meeting has moved to Tuesday at 2.30." (English)
+5. `ng_yoruba_female_01.wav` (3.82s, 2.82s proc): "Hi, thanks for calling. How can I help you today?" (English)
+6. `ng_yoruba_male_01.wav` (3.48s, 2.34s proc): "Your prescription is ready for pick up at the front desk." (English)
+
+End-to-end backend upload test (real sample): `POST /audio/transcribe` => 200 with transcript/provider/model/segments/warnings. `POST /voice-notes/translate` => 200, transcript returned; translation_status=`unsupported` because no verified NSL recording matches that sentence (expected; no signs fabricated).
+
+## 6) WER evaluation results
+- **WER NOT COMPUTED (not fabricated).** Reason: no human-verified ground-truth transcripts for the public samples; no consented Nigerian speaker recordings collected.
+- Evaluation artifacts: `docs/asr_evaluation/groq_nigerian_english_eval.csv`, `docs/asr_evaluation/summary.json`, `docs/asr_evaluation/actual_transcripts.json`, manifest + downloaded public samples.
+- Coverage gaps (not tested due to consent/ground-truth constraints): 10+ diverse Nigerian speakers, noisy environments, long conversations, commands/negations/questions mix with verified ground truth, multiple real-world formats beyond WAV sample, rate-limit exhaustion test (avoided to prevent abuse).
+
+## 7) Error/edge tests (actual)
+- Empty audio upload: 400 “The uploaded audio file is empty.”
+- Oversized (>10MB): 413 “Audio file is too large. Maximum size is 10 MB.”
+- Unsupported format (.txt): 415 with supported formats.
+- Invalid Groq API key: `ASRConfigurationError` “Groq API credentials are invalid or unauthorized.”
+- Network failure (bad URL): `ASRTranscriptionError` with connection error.
+- Invalid/real upload endpoint: real Nigerian WAV uploaded via TestClient transcribed successfully (200).
+
+## Outstanding limitations
+- Real-browser microphone permission/recording not manually verified here (needs human test on localhost/HTTPS).
+- No 10+ consented Nigerian English recordings with human-verified transcripts => WER not computed.
+- No noisy/long/varied-format stress corpus with ground truth.
+- Rate limits not stress-tested (would abuse API).
+- NSL translation remains limited to existing recorded signs; most sentences return unsupported (by design).
+- Groq API key was shared in chat; rotate it.

@@ -1,0 +1,93 @@
+# SYNC — ASR Validation and Frontend Microphone Repair
+
+Work on the current SYNC codebase. Do not proceed to Milestone 2 yet.
+
+## TASK 1: Validate Groq ASR
+
+1. Inspect the existing Groq ASR implementation.
+2. Confirm that `whisper-large-v3-turbo` is correctly configured.
+3. Create an organised evaluation procedure for at least 10 Nigerian English audio recordings.
+4. Include different speakers, genders, accents, speaking speeds and recording environments.
+5. Include short sentences, longer conversations, questions, commands and negations.
+6. Obtain manually verified transcripts as ground truth.
+7. Calculate Word Error Rate (WER) for each recording and the overall dataset.
+8. Record audio duration, API processing time, language detected and transcription output.
+9. Test noisy recordings and different supported audio formats.
+10. Test invalid API keys, rate limits, empty audio, oversized files and network failures.
+11. Produce an ASR evaluation report with actual results.
+12. Do not invent test recordings, transcripts or accuracy figures. Clearly identify any tests that could not be performed.
+
+Do not collect or retain other people's recordings without their consent.
+
+## TASK 2: Fix the frontend microphone
+
+The microphone recording feature in `frontend/src/pages/Conversation.tsx` is currently not working.
+
+Investigate and fix the actual cause.
+
+Check:
+
+1. `navigator.mediaDevices.getUserMedia`.
+2. Browser microphone permissions.
+3. Secure context requirements (localhost/HTTPS).
+4. MediaRecorder browser compatibility.
+5. Supported audio MIME types using `MediaRecorder.isTypeSupported()`.
+6. Correct microphone stream initialisation.
+7. MediaRecorder start, stop and dataavailable event handling.
+8. Correct Blob creation and audio file generation.
+9. Correct audio format and filename when submitting to the backend.
+10. Frontend API request and backend upload compatibility.
+11. Proper cleanup of microphone tracks after recording.
+12. Recording state management and error messages.
+
+The interface must clearly show:
+- Microphone permission status.
+- Recording status.
+- Recording duration.
+- Stop recording control.
+- Audio playback before submission.
+- Retake recording option.
+- Submit recording for transcription.
+- Clear error messages when microphone access fails.
+
+Ensure the microphone works in the actual browser, not just through mocked tests.
+
+## TASK 3: End-to-end verification
+
+Test the complete workflow:
+
+1. Open the SYNC Conversation page.
+2. Grant microphone permission.
+3. Record actual speech.
+4. Stop the recording.
+5. Play back the captured audio.
+6. Submit it to the backend.
+7. Confirm the backend receives the audio.
+8. Confirm Groq transcribes it.
+9. Display the returned transcript in the frontend.
+10. Test the voice-note translation endpoint and report any downstream NSL limitations separately.
+
+Also test uploading an existing audio file independently of microphone recording.
+
+## STRICT REQUIREMENTS
+
+- Preserve all Phase 2 functionality.
+- Do not modify existing recordings or the sign dictionary.
+- Do not expose API credentials to the frontend.
+- Do not replace Groq with a local ASR model.
+- Do not fabricate Nigerian English accuracy results.
+- Do not build the live microphone WebSocket yet.
+- Do not begin Android integration.
+- Do not begin Milestone 2.
+- Avoid unnecessary dependencies.
+
+At completion, provide:
+1. Root cause of the microphone problem.
+2. Files modified.
+3. Fixes implemented.
+4. Actual microphone test results.
+5. Actual Groq transcription results.
+6. WER evaluation results, if sufficient ground-truth recordings are available.
+7. Outstanding limitations.
+
+Do not report a feature as working unless it has actually been tested.

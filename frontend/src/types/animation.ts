@@ -86,3 +86,45 @@ export interface AnimationResponse {
   pose: number[][][]
   recording_info: AnimationInfo
 }
+
+export interface TranscriptSegment {
+  start?: number | null
+  end?: number | null
+  text: string
+  confidence?: number | null
+}
+
+export interface TranscriptionResponse {
+  text: string
+  language?: string | null
+  segments: TranscriptSegment[]
+  provider: string
+  model?: string | null
+  duration_seconds?: number | null
+  warnings: string[]
+}
+
+export interface ContextInterpretation {
+  original_text: string
+  normalized_text: string
+  detected_language?: string | null
+  speaker_intent: string
+  meaning_summary: string
+  entities: string[]
+  time_references: string[]
+  negation: boolean
+  question: boolean
+  command: boolean
+  conditional: boolean
+  idioms: string[]
+  ambiguities: string[]
+  confidence: number
+  source: string
+  notes: string[]
+}
+
+export interface SpeechTranslationResponse {
+  transcription: TranscriptionResponse
+  interpretation: ContextInterpretation
+  translation: TranslationResponse
+}

@@ -1,322 +1,528 @@
-# SYNC — PHASE 2: BUILD THE FIRST TEXT-TO-NSL ANIMATION PROTOTYPE
+# SYNC PHASE 3 — SPEECH-TO-NSL TRANSLATION AND ANDROID LIVE CAPTION SYSTEM
 
-You are continuing development of my existing project, SYNC, a Nigerian Sign Language translation system.
+You are continuing development of SYNC, an existing Nigerian Sign Language translation project.
 
-The codebase has already been audited, cleaned and reorganised. Read the existing README and audit documentation before making changes.
+The project has completed:
 
-Your task is to build the first functional end-to-end prototype.
+- Phase 1: Codebase audit and restructuring.
+- Phase 2: Text input → sign lookup → recorded landmark animation.
 
-## 1. THE ACTUAL PRODUCT WE ARE BUILDING
+Read the existing root README, docs/AUDIT.md, backend implementation, frontend implementation and dataset structure before making changes.
 
-I want a system where a user enters text and SYNC displays the corresponding Nigerian Sign Language gesture as an animated sequence of skeletal landmarks.
+Your task is to develop the next major capability: **speech-to-Nigerian-Sign-Language translation, with voice-note support and an Android live floating avatar experience.**
 
-The intended workflow is:
+This is a substantial feature. Work incrementally, preserve existing functionality, and do not replace working components unnecessarily.
 
-**User enters text → SYNC processes the text → retrieves the corresponding NSL sign → displays the sign as an animated skeletal figure.**
+# 1. PRODUCT VISION
+
+SYNC should allow a user to communicate with a Deaf Nigerian Sign Language user by converting spoken language into animated NSL.
+
+There are two primary modes.
+
+### MODE A — VOICE NOTE TRANSLATION
+
+The user can:
+
+1. Upload an audio or voice-note file.
+2. Record a voice note directly inside SYNC.
+3. Submit the audio.
+4. Receive a transcription.
+5. Have the AI understand the intended meaning and context.
+6. Convert the meaning into an NSL linguistic representation and gloss sequence.
+7. Display the corresponding sign animation.
+
+The output must not be limited to English word-for-word translation.
+
+### MODE B — LIVE MICROPHONE TRANSLATION
+
+The user can:
+
+1. Open SYNC on an Android phone.
+2. Activate microphone listening.
+3. Speak normally.
+4. Have speech transcribed continuously.
+5. Have completed speech segments interpreted and translated into NSL.
+6. See the sign animation update as the conversation progresses.
+
+The user should be able to minimise the avatar into a small floating screen that remains visible over other applications.
+
+This should resemble a live-caption accessibility experience, except the output is a signing avatar.
+
+**Initial live audio source: the phone microphone.**
+
+Do not attempt to capture audio playing inside other applications in this phase. Android restricts that functionality, and it is not the initial requirement.
+
+# 2. FIRST AUDIT THE EXISTING ARCHITECTURE
+
+The current project contains:
+
+- React 19, TypeScript, Vite and Tailwind frontend.
+- Python FastAPI backend.
+- Existing text-to-sign API.
+- Existing landmark animation viewer.
+- Existing sign dictionary.
+- 29 collected NPZ recordings.
+- Multimodal MediaPipe data collection system.
+- Existing Three.js avatar prototype.
+
+Before implementation:
+
+- Inspect all existing components.
+- Identify reusable API services and animation components.
+- Identify whether the avatar GLB is properly rigged and usable.
+- Inspect the existing sign lookup and dataset retrieval logic.
+- Determine what can be reused for speech translation.
+- Identify any existing Android or mobile configuration.
+
+Do not rebuild the existing Phase 2 pipeline.
+
+Keep `/translate`, the existing animation viewer, the avatar demo and data collection system functional.
+
+# 3. SPEECH RECOGNITION SYSTEM
+
+Implement a speech recognition layer.
+
+It must support:
+
+### Voice-note processing
+
+- Audio file upload.
+- In-app audio recording.
+- Common audio formats such as WAV, MP3, M4A and WebM, subject to decoder support.
+- Audio validation.
+- File-size limits.
+- Transcription error handling.
+
+### Live speech recognition
+
+Use a suitable streaming or incremental speech-recognition architecture.
+
+Requirements:
+
+- Microphone permission handling.
+- Audio capture.
+- Voice activity detection or appropriate speech segmentation.
+- Partial transcription.
+- Finalised transcription segments.
+- Handling pauses and sentence boundaries.
+- Recovery from temporary network interruptions.
+- Configurable language selection where supported.
+
+Prioritise Nigerian English and common Nigerian accents.
+
+Do not assume a standard foreign English speech-recognition model will accurately recognise Nigerian speech.
+
+Evaluate suitable ASR solutions before selecting one.
+
+Compare appropriate options such as:
+
+- Whisper-based transcription.
+- Faster-Whisper.
+- Cloud streaming speech recognition.
+- Other suitable open-source or hosted speech-recognition systems.
+
+Consider:
+- Accuracy with Nigerian English.
+- Latency.
+- Cost.
+- Deployment requirements.
+- Internet dependency.
+- Hardware requirements.
+
+Do not install multiple competing speech-recognition engines unnecessarily.
+
+Create a clean abstraction so that the ASR provider can be changed without rewriting the translation pipeline.
+
+# 4. AI CONTEXTUAL UNDERSTANDING
+
+This is a core component.
+
+The transcribed sentence must pass through an AI interpretation layer before sign generation.
 
 For example:
 
-- User enters: HELLO
-- SYNC finds the corresponding HELLO recording.
-- The backend retrieves its recorded hand, face and body landmark sequence.
-- The frontend animates those landmarks frame by frame.
-- The user sees the sign being performed.
+Input speech:
+"I will be there in a minute."
 
-The output should resemble a MediaPipe-style landmark visualisation, except that it is generated from previously recorded data rather than a live webcam.
+The system should understand that the speaker is expressing an intention to arrive shortly, rather than translating every English word independently.
 
-We do not need the final 3D avatar to accomplish this milestone.
+The interpretation layer should identify:
 
-## 2. IMPORTANT: USE THE EXISTING DATASET
+- Intended meaning.
+- Speaker intention.
+- Context.
+- Important entities.
+- Time references.
+- Negation.
+- Questions.
+- Commands.
+- Conditional statements.
+- Idioms and figurative expressions.
+- Relevant conversational context.
 
-There are currently 29 collected NPZ recordings.
+Maintain a short conversational context where useful, but do not allow previous statements to silently change the meaning of a new sentence.
 
-The dataset contains:
-- Hand landmarks: 21 points per hand.
-- Face landmarks: 478 points.
-- Facial blendshapes: 52 values.
-- Body pose landmarks: 33 points.
-- Frame timestamps.
-- Recording metadata.
+Use structured JSON outputs validated by Pydantic.
 
-The data is located in the reorganised `data/` directory.
+The model must distinguish between:
+- What was actually said.
+- What it believes the speaker means.
+- What remains ambiguous.
 
-Inspect the actual NPZ files, JSONL metadata and `sign_dictionary.json` before implementing the data-loading system.
+Never silently invent information to fill gaps.
 
-Important existing dataset limitations:
+# 5. NSL LINGUISTIC TRANSLATION ENGINE
 
-- Most recordings do not yet have `sign_id` references.
-- HELLO and GOOD_MORNING recordings already exist.
-- HELLO has recordings with different hand configurations.
-- Some recordings have lower detection quality than others.
-- Not every recording has undergone independent linguistic validation.
+This must be designed as a distinct layer, not merged into the generic AI prompt.
 
-Do not assume every recording is suitable for animation.
+The translation pipeline should be:
 
-### Dataset requirements
-
-Build a reliable dataset loader that:
-
-1. Reads the existing JSONL metadata.
-2. Locates the corresponding NPZ recordings.
-3. Reads the actual landmark arrays.
-4. Checks array shapes and frame counts.
-5. Handles missing landmarks safely.
-6. Checks timestamps and recording integrity.
-7. Uses the existing sign labels and dictionary where available.
-8. Does not require every recording to have a `sign_id`.
-9. Does not modify or overwrite the original recordings.
-10. Does not silently treat unreviewed recordings as linguistically validated.
-
-Use the recording label and available metadata to establish the initial lookup.
-
-Where multiple recordings exist for one sign, implement a sensible selection mechanism based on available quality information. Prefer technically usable recordings, but preserve the ability to select another recording.
-
-If no suitable recording exists, return a clear message instead of generating fabricated landmark movements.
-
-## 3. BACKEND IMPLEMENTATION
-
-The backend is already built with FastAPI.
-
-Inspect the existing backend before modifying it. Preserve existing working endpoints where possible.
-
-Implement a proper text-to-sign lookup and animation retrieval service.
-
-### Required functionality
-
-**A. Sign lookup**
-
-Accept text from the frontend.
-
-Normalise input by:
-- Trimming whitespace.
-- Handling uppercase and lowercase.
-- Handling basic punctuation.
-- Matching phrases against the available sign dictionary and recording labels.
-
-Initial supported phrases should include:
-- HELLO
-- GOOD MORNING
-
-Do not pretend that this is unrestricted English-to-NSL translation.
-
-**B. Animation retrieval**
-
-When a sign is found, retrieve its corresponding NPZ recording.
-
-Return the animation data in a structured JSON response.
-
-The response should include:
-
-- Sign label.
-- Sign ID, if available.
-- Recording ID.
-- Number of frames.
-- Frame timestamps.
-- Hand landmarks.
-- Face landmarks.
-- Facial blendshapes.
-- Body pose landmarks.
-- Recording information and quality status.
-
-Preserve the temporal ordering of the frames.
-
-Handle missing landmark detections without crashing.
-
-**C. API design**
-
-Create clean endpoints where appropriate, such as:
-
-- `GET /signs` — list available signs.
-- `POST /translate` — process text and resolve supported signs.
-- `GET /signs/{sign_id}/animation` or an equivalent endpoint — retrieve animation data.
-
-You may adapt the endpoint design to the existing backend architecture.
-
-Do not create unnecessary duplicate endpoints.
-
-Use Pydantic response models where appropriate.
-
-Add useful error responses for:
-- Unsupported text.
-- Missing recordings.
-- Invalid recording files.
-- Malformed input.
-
-Do not return misleading success responses when no sign is available.
-
-## 4. FRONTEND IMPLEMENTATION
-
-The frontend is React 19, TypeScript, Vite and Tailwind CSS.
-
-Build the actual SYNC text-to-sign interface.
-
-The interface should have:
-
-### A. Text input area
-
-- A clear text input or textarea.
-- A Translate button.
-- Support for entering phrases such as HELLO and GOOD MORNING.
-- Loading and error states.
-
-### B. Animation stage
-
-Create a dedicated landmark animation viewer.
-
-This is the most important part of this phase.
-
-Use HTML Canvas or another suitable rendering approach to display:
-
-- Two hands with connected skeletal landmarks.
-- Body pose landmarks and connections.
-- Face landmarks.
-- A clear visual representation of the signer's movement.
-
-Use the MediaPipe landmark topology and anatomical connections where appropriate.
-
-The result should look like a human skeletal tracking visualisation, not random dots moving around a screen.
-
-The animation must preserve the actual recorded movement.
-
-### C. Animation controls
-
-Include:
-- Play.
-- Pause.
-- Replay.
-- Playback speed controls.
-- Current frame or progress indicator.
-- A clear sign label.
-
-The animation should play smoothly using the recorded timestamps where possible.
-
-Do not simply loop through frames at an arbitrary speed if the timestamps provide better timing information.
-
-### D. Interface design
-
-Create a clean, modern, professional interface.
-
-The product should feel like a real accessibility and language-technology application.
-
-Use a dark, uncluttered animation stage with visible landmark connections.
-
-Keep the text input and animation stage visually distinct.
-
-The interface must work on desktop and adapt reasonably to smaller screens.
-
-Do not introduce unnecessary dashboard components or decorative sections.
-
-## 5. LANDMARK RENDERING REQUIREMENTS
-
-The landmark viewer must correctly interpret the existing data.
+Transcribed English
+→ contextual interpretation
+→ NSL linguistic representation
+→ gloss sequence
+→ sign and motion resolution.
 
 Important:
 
-- Hand arrays use the existing two-hand structure.
-- Face landmarks contain 478 points.
-- Pose landmarks contain 33 points with visibility information.
-- Coordinates are normalised MediaPipe coordinates.
-- Missing detections must not cause the renderer to crash.
-- Landmark connections should follow appropriate MediaPipe topology.
-- Do not confuse anatomical left and right hands.
-- Do not stretch or distort the recorded movements unnecessarily.
+Nigerian Sign Language is a natural language with its own grammatical structure.
 
-Render the face using meaningful landmark connections or a sensible subset of the face topology, rather than indiscriminately drawing 478 unrelated dots.
+Do not assume:
 
-Ensure that hand and body movements remain visible throughout playback.
+- English word order equals NSL word order.
+- Every English word has a direct one-to-one sign.
+- ASL glosses are automatically NSL glosses.
+- An LLM can invent valid NSL grammar without linguistic validation.
 
-## 6. ARCHITECTURE
+Build a modular translation architecture that supports:
 
-Keep responsibilities separated.
+- NSL glosses.
+- Phrase and sentence restructuring.
+- Sign variants.
+- Non-manual markers.
+- Facial expressions.
+- Head movement.
+- Body posture.
+- Spatial references.
+- Question and negation markers.
+- Unknown or unsupported signs.
 
-Suggested organisation:
+Use the existing `sign_dictionary.json` as the initial sign resource, but improve its schema where necessary without corrupting existing records.
 
-Backend:
-- Dataset loading.
-- Sign lookup.
-- Animation retrieval.
-- API routes.
-- Response schemas.
+Separate:
+1. Linguistic translation.
+2. Gloss representation.
+3. Sign dictionary resolution.
+4. Motion sequencing.
 
-Frontend:
-- Text input.
-- API integration.
-- Animation viewer.
-- Playback controls.
-- Loading and error states.
+For signs that have no verified dictionary entry or recorded animation, do not fabricate movements.
 
-Do not place all application logic in one file.
+Return an explicit unsupported-sign or incomplete-translation state.
 
-Do not unnecessarily restructure the cleaned project again.
+Create a design that allows an NSL linguist to review and correct translation outputs later.
 
-Keep the existing Three.js avatar prototype intact. Do not remove or break it. The landmark viewer is an intermediate rendering method and should be implemented as a separate component.
+# 6. GLOSS-TO-ANIMATION SEQUENCING
 
-## 7. IMPORTANT SCOPE RESTRICTIONS
+Extend the existing Phase 2 animation retrieval pipeline.
 
-For this phase:
+The output of the NSL translation layer should be a sequence of sign units.
 
-- Do not train a machine-learning model.
-- Do not build sign recognition from webcam input.
-- Do not implement reverse sign-to-text translation.
-- Do not generate a new 3D avatar.
+Each unit should contain, where available:
+
+- Gloss.
+- Sign ID.
+- Recording or animation reference.
+- Linguistic role.
+- Temporal ordering.
+- Non-manual markers.
+- Variant information.
+- Translation confidence or review status.
+
+The animation engine should resolve the sign units against the existing recording library.
+
+Where several signs form a sentence, the system should sequence their animations.
+
+Do not simply concatenate clips blindly.
+
+Consider:
+- Transition timing.
+- Neutral positions.
+- Movement continuity.
+- Facial expressions.
+- Body positioning.
+- Sign duration.
+
+For the initial version, use recorded landmark sequences.
+
+Do not attempt to train a motion-generation model yet.
+
+# 7. ANDROID APPLICATION
+
+Android is the primary mobile platform.
+
+First inspect the existing frontend and determine whether a suitable Android project already exists.
+
+If there is no native Android implementation, choose an appropriate architecture.
+
+Preferred consideration:
+- Capacitor with the existing React application, where appropriate.
+- Native Android Kotlin components or a small native module for Android-specific background and overlay functionality.
+
+Do not assume that ordinary browser APIs can implement system-wide Android overlays.
+
+The Android experience should contain:
+
+### Main screen
+
+- SYNC branding.
+- Microphone activation.
+- Listening indicator.
+- Live transcription.
+- Translation status.
+- Current NSL gloss.
+- Signing avatar.
+- Minimise control.
+
+### Voice-note screen
+
+- Record audio.
+- Upload audio.
+- Playback recorded audio.
+- Submit for translation.
+- Display transcript and sign animation.
+
+### Floating avatar
+
+When the user presses minimise:
+
+- Display a small floating SYNC window.
+- Keep the signing avatar visible.
+- Allow repositioning where practical.
+- Provide expand and close controls.
+- Return to the full application when expanded.
+
+Use Android's appropriate overlay mechanism, such as `SYSTEM_ALERT_WINDOW` with `TYPE_APPLICATION_OVERLAY`, subject to the required permission and platform rules.
+
+Explain the permission to the user and request it transparently.
+
+# 8. ANDROID MICROPHONE AND BACKGROUND OPERATION
+
+Implement microphone capture with proper Android permission handling.
+
+The system must:
+
+- Request microphone permission.
+- Clearly show when listening is active.
+- Allow the user to stop listening immediately.
+- Handle permission denial.
+- Handle application lifecycle changes.
+- Avoid secretly recording in the background.
+
+If microphone listening must continue while the user uses another application, implement an appropriate Android foreground service with a persistent notification and the required microphone service declarations and permissions for the target Android version.
+
+Do not claim that microphone listening works in the background unless it has actually been implemented and verified.
+
+Do not claim the application can listen to all other app audio.
+
+For this phase, microphone input is the only live audio source.
+
+# 9. REAL-TIME TRANSLATION EXPERIENCE
+
+Design the live experience to avoid waiting for an entire conversation before showing anything.
+
+Use incremental processing:
+
+- Capture speech.
+- Generate partial transcripts.
+- Detect completed utterances.
+- Process stable speech segments.
+- Translate them.
+- Resolve sign sequences.
+- Play the corresponding animation.
+
+Avoid sending every individual partial transcription to an expensive AI model.
+
+Use sensible utterance boundaries and debounce or batching logic.
+
+Preserve sentence order.
+
+Do not allow delayed translations to overwrite newer segments.
+
+Maintain a queue for incoming speech and signing animations.
+
+Provide clear indicators for:
+- Listening.
+- Transcribing.
+- Understanding.
+- Translating.
+- Signing.
+- Unsupported translation.
+- Connection failure.
+
+Optimise latency without sacrificing meaning.
+
+# 10. BACKEND ARCHITECTURE
+
+Extend the existing FastAPI backend.
+
+Organise services separately:
+
+- Audio ingestion.
+- Speech recognition.
+- Contextual understanding.
+- NSL translation.
+- Gloss resolution.
+- Animation sequencing.
+- Live session management.
+
+Add suitable REST and WebSocket endpoints.
+
+Possible API structure:
+
+- `POST /audio/transcribe`
+- `POST /speech/translate`
+- `POST /voice-notes/translate`
+- `WS /speech/live`
+- Existing `/signs` and `/translate` endpoints.
+
+Adapt endpoint design to the existing architecture where appropriate.
+
+Use Pydantic models for all structured data.
+
+Implement:
+- Input validation.
+- Audio limits.
+- Error handling.
+- Session management.
+- Request timeouts.
+- Logging without exposing sensitive audio or transcripts unnecessarily.
+
+Do not hardcode API keys.
+
+Use environment variables and create an updated `.env.example`.
+
+If an external AI or ASR provider requires credentials, provide a clear configuration mechanism.
+
+Never pretend an unconfigured provider is working.
+
+# 11. PRIVACY AND ACCESSIBILITY
+
+This application processes conversations that may be private.
+
+Requirements:
+
+- Explicit microphone consent.
+- Clear listening indicator.
+- Stop listening control.
+- No silent recording.
+- Avoid storing raw audio by default.
+- Do not log complete private conversations unnecessarily.
+- Explain any cloud processing.
+- Provide appropriate failure states when offline.
+- Make buttons accessible and clearly labelled.
+
+# 12. TESTING
+
+Test each layer independently and then verify the full pipeline.
+
+### Speech tests
+
+- Upload an audio file.
+- Record a voice note.
+- Transcribe Nigerian English speech.
+- Handle empty audio.
+- Handle unsupported formats.
+- Handle transcription errors.
+
+### Translation tests
+
+- Interpret simple statements.
+- Interpret questions.
+- Interpret negation.
+- Interpret idiomatic expressions.
+- Identify ambiguous speech.
+- Return unsupported signs honestly.
+- Validate structured translation output.
+
+### Animation tests
+
+- Resolve known glosses.
+- Retrieve existing recordings.
+- Sequence multiple sign units.
+- Preserve frame timing.
+- Handle missing recordings.
+
+### Android tests
+
+- Microphone permissions.
+- Recording and transcription.
+- Live speech updates.
+- Minimise avatar.
+- Overlay permission.
+- Expand and close overlay.
+- Background microphone operation with a visible foreground notification.
+- Stop listening.
+- Recover from interruptions.
+
+Do not claim Android features are verified using web-only tests.
+
+If a physical Android device is unavailable, clearly report which tests were only simulated or verified through builds.
+
+# 13. DEVELOPMENT ORDER
+
+Work in this order:
+
+**Milestone 1:** Speech-to-text service and voice-note upload.
+
+**Milestone 2:** AI contextual understanding and structured output.
+
+**Milestone 3:** NSL gloss translation and sign dictionary resolution.
+
+**Milestone 4:** Connect gloss sequences to the existing animation system.
+
+**Milestone 5:** Live microphone speech-to-sign translation on the existing frontend.
+
+**Milestone 6:** Android application integration.
+
+**Milestone 7:** Android floating avatar and background microphone service.
+
+Do not attempt to build everything in one unverified operation.
+
+At the end of each milestone:
+- Run relevant tests.
+- Preserve working features.
+- Report modified files.
+- Report what works.
+- Report what remains incomplete.
+
+Proceed to the next milestone only after the current one is stable.
+
+# 14. STRICT PROJECT RULES
+
+- Preserve the existing Phase 2 prototype.
+- Preserve the multimodal data collection system.
+- Preserve all collected recordings.
+- Preserve the existing avatar prototype.
+- Do not replace NSL with ASL.
 - Do not fabricate NSL signs.
-- Do not assume English word order is equivalent to NSL grammar.
-- Do not rewrite the data collection system.
-- Do not delete or overwrite existing recordings.
+- Do not claim arbitrary English sentences can already be translated.
+- Do not train a model on 29 recordings and claim production accuracy.
 - Do not introduce unnecessary dependencies.
+- Do not hardcode API credentials.
+- Do not compromise user privacy to achieve background functionality.
 
-The immediate goal is a functioning text-to-recorded-sign animation pipeline.
+# 15. FINAL OBJECTIVE
 
-## 8. TESTING AND VERIFICATION
+The eventual user experience should be:
 
-After implementation, verify the complete workflow.
+A person speaks naturally into their Android phone.
 
-Test:
+SYNC listens, transcribes the speech, understands its meaning, translates it into Nigerian Sign Language and displays the signing avatar.
 
-1. Backend starts successfully.
-2. Frontend starts successfully.
-3. HELLO resolves to a valid recording.
-4. GOOD MORNING resolves to a valid recording.
-5. Animation data is retrieved successfully.
-6. The landmark viewer renders the data.
-7. Play and pause work.
-8. Replay works.
-9. Playback speed changes work.
-10. Unsupported text produces a clear response.
-11. Missing landmark frames do not crash the application.
-12. Existing avatar functionality remains intact.
-13. Existing data collection functionality remains intact.
+The person can minimise the avatar into a floating window while continuing to use their phone.
 
-Use the actual collected data. Do not substitute fabricated sample arrays to make the interface appear functional.
+The user should be able to stop listening, reopen the full application and access voice-note translation whenever needed.
 
-## 9. FINAL ACCEPTANCE CRITERION
+Build this as a real product, not a collection of disconnected demonstrations.
 
-I should be able to:
-
-1. Start the backend.
-2. Start the frontend.
-3. Open SYNC in my browser.
-4. Type HELLO.
-5. Click Translate.
-6. See the actual recorded HELLO movement animated on the screen.
-7. Pause and replay the animation.
-
-I should also be able to repeat the same process with GOOD MORNING.
-
-If a recording has poor tracking quality, explain the limitation and select a better available recording if one exists.
-
-## 10. FINAL REPORT
-
-When complete, report:
-
-- Files created and modified.
-- Backend endpoints implemented.
-- How the dataset loader works.
-- How recordings are selected.
-- How landmark animation is rendered.
-- Tests performed and their actual results.
-- Any remaining limitations.
-
-Do not report a feature as working unless you have actually verified it.
-
-Prioritise a working end-to-end prototype over unnecessary abstractions or excessive engineering.
+Start with the architecture audit and Milestone 1. Do not skip ahead.

@@ -1,0 +1,62 @@
+[
+  {
+    "file": "ng_female_01.wav",
+    "audio_duration_s": 3.24,
+    "processing_s": 3.727,
+    "provider": "groq",
+    "model": "whisper-large-v3-turbo",
+    "language": "English",
+    "text": "Take a deep breath and tell me when the pain started.",
+    "segments": 1
+  },
+  {
+    "file": "ng_igbo_female_01.wav",
+    "audio_duration_s": 3.68,
+    "processing_s": 2.198,
+    "provider": "groq",
+    "model": "whisper-large-v3-turbo",
+    "language": "English",
+    "text": "understand let me check what we can do about that",
+    "segments": 1
+  },
+  {
+    "file": "ng_igbo_male_01.wav",
+    "audio_duration_s": 3.94,
+    "processing_s": 2.084,
+    "provider": "groq",
+    "model": "whisper-large-v3-turbo",
+    "language": "English",
+    "text": "The meeting has moved to Tuesday at 2.30.",
+    "segments": 1
+  },
+  {
+    "file": "ng_male_01.wav",
+    "audio_duration_s": 4.14,
+    "processing_s": 2.092,
+    "provider": "groq",
+    "model": "whisper-large-v3-turbo",
+    "language": "English",
+    "text": "That's wonderful news. Congratulations to the whole team.",
+    "segments": 1
+  },
+  {
+    "file": "ng_yoruba_female_01.wav",
+    "audio_duration_s": 3.82,
+    "processing_s": 2.056,
+    "provider": "groq",
+    "model": "whisper-large-v3-turbo",
+    "language": "English",
+    "text": "Hi, thanks for calling. How can I help you today?",
+    "segments": 1
+  },
+  {
+    "file": "ng_yoruba_male_01.wav",
+    "audio_duration_s": 3.48,
+    "processing_s": 1.929,
+    "provider": "groq",
+    "model": "whisper-large-v3-turbo",
+    "language": "English",
+    "text": "Your prescription is ready for pick up at the front desk.",
+    "segments": 1
+  }
+]

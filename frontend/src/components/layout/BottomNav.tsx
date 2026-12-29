@@ -1,10 +1,11 @@
 import { NavLink } from "react-router-dom"
-import { Home, Languages, Clock3, User } from "lucide-react"
+import { Home, Languages, Mic, Clock3, User } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 const items = [
   { to: "/", label: "Home", icon: Home },
   { to: "/translate", label: "Translate", icon: Languages },
+  { to: "/conversation", label: "Speech", icon: Mic },
   { to: "/history", label: "History", icon: Clock3 },
   { to: "/profile", label: "Profile", icon: User },
 ]

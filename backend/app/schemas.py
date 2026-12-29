@@ -1,3 +1,5 @@
+﻿from __future__ import annotations
+
 from typing import Any, Optional
 
 from pydantic import BaseModel, Field
@@ -97,3 +99,45 @@ class AnimationResponse(BaseModel):
     blendshapes: list[Any]
     pose: list[Any]
     recording_info: AnimationInfo
+
+
+class TranscriptSegmentModel(BaseModel):
+    start: Optional[float] = None
+    end: Optional[float] = None
+    text: str
+    confidence: Optional[float] = None
+
+
+class TranscriptionResponse(BaseModel):
+    text: str
+    language: Optional[str] = None
+    segments: list[TranscriptSegmentModel] = Field(default_factory=list)
+    provider: str
+    model: Optional[str] = None
+    duration_seconds: Optional[float] = None
+    warnings: list[str] = Field(default_factory=list)
+
+
+class ContextInterpretationModel(BaseModel):
+    original_text: str
+    normalized_text: str
+    detected_language: Optional[str] = None
+    speaker_intent: str
+    meaning_summary: str
+    entities: list[str] = Field(default_factory=list)
+    time_references: list[str] = Field(default_factory=list)
+    negation: bool = False
+    question: bool = False
+    command: bool = False
+    conditional: bool = False
+    idioms: list[str] = Field(default_factory=list)
+    ambiguities: list[str] = Field(default_factory=list)
+    confidence: float = 0.0
+    source: str
+    notes: list[str] = Field(default_factory=list)
+
+
+class SpeechTranslationResponse(BaseModel):
+    transcription: TranscriptionResponse
+    interpretation: ContextInterpretationModel
+    translation: TranslationResponse

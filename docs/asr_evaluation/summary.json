@@ -1,0 +1,15 @@
+{
+  "created_at": "2026-12-29T04:36:36.590035+00:00",
+  "provider": "groq",
+  "model": "whisper-large-v3-turbo",
+  "endpoint": "https://api.groq.com/openai/v1/audio/transcriptions",
+  "samples_total": 6,
+  "overall_wer": "NOT COMPUTED - no human-verified ground truth transcripts available",
+  "notes": [
+    "6 public Nigerian-accent English WAV samples (Hurston-1 HF Space). Different genders/labels (male/female, Nigerian/Igbo/Yoruba labels) but SAME clean environment and similar short length; not diverse enough for production claims.",
+    "No consented local Nigerian speaker recordings were collected.",
+    "Ground truth transcripts were NOT independently human-verified; therefore WER was not fabricated.",
+    "All 6 samples returned transcripts from Groq; detected language reported as English.",
+    "No noisy/long conversation/question/command/negation/Nigerian-language-mix samples were available with consent+ground truth."
+  ]
+}

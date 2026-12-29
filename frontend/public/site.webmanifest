@@ -1,0 +1,17 @@
+﻿{
+  "name": "SYNC - Nigerian Sign Language Translator",
+  "short_name": "SYNC",
+  "description": "A Nigerian Sign Language (NSL) translation prototype that converts supported text phrases into recorded sign-language landmark animations.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#863bff",
+  "icons": [
+    {
+      "src": "/sync-icon.svg?v=2",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
