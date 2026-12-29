@@ -25,8 +25,7 @@ dist-ssr
 
 
 # Python
-sync-ai/.venv/
-sync-ai/venv/
-sync-ai/**/__pycache__/
-sync-ai/**/*.pyc
-sync-ai/.venv.venv/
+.venv/
+venv/
+**/__pycache__/
+**/*.pyc

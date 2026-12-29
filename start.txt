@@ -1,0 +1,322 @@
+# SYNC — PHASE 2: BUILD THE FIRST TEXT-TO-NSL ANIMATION PROTOTYPE
+
+You are continuing development of my existing project, SYNC, a Nigerian Sign Language translation system.
+
+The codebase has already been audited, cleaned and reorganised. Read the existing README and audit documentation before making changes.
+
+Your task is to build the first functional end-to-end prototype.
+
+## 1. THE ACTUAL PRODUCT WE ARE BUILDING
+
+I want a system where a user enters text and SYNC displays the corresponding Nigerian Sign Language gesture as an animated sequence of skeletal landmarks.
+
+The intended workflow is:
+
+**User enters text → SYNC processes the text → retrieves the corresponding NSL sign → displays the sign as an animated skeletal figure.**
+
+For example:
+
+- User enters: HELLO
+- SYNC finds the corresponding HELLO recording.
+- The backend retrieves its recorded hand, face and body landmark sequence.
+- The frontend animates those landmarks frame by frame.
+- The user sees the sign being performed.
+
+The output should resemble a MediaPipe-style landmark visualisation, except that it is generated from previously recorded data rather than a live webcam.
+
+We do not need the final 3D avatar to accomplish this milestone.
+
+## 2. IMPORTANT: USE THE EXISTING DATASET
+
+There are currently 29 collected NPZ recordings.
+
+The dataset contains:
+- Hand landmarks: 21 points per hand.
+- Face landmarks: 478 points.
+- Facial blendshapes: 52 values.
+- Body pose landmarks: 33 points.
+- Frame timestamps.
+- Recording metadata.
+
+The data is located in the reorganised `data/` directory.
+
+Inspect the actual NPZ files, JSONL metadata and `sign_dictionary.json` before implementing the data-loading system.
+
+Important existing dataset limitations:
+
+- Most recordings do not yet have `sign_id` references.
+- HELLO and GOOD_MORNING recordings already exist.
+- HELLO has recordings with different hand configurations.
+- Some recordings have lower detection quality than others.
+- Not every recording has undergone independent linguistic validation.
+
+Do not assume every recording is suitable for animation.
+
+### Dataset requirements
+
+Build a reliable dataset loader that:
+
+1. Reads the existing JSONL metadata.
+2. Locates the corresponding NPZ recordings.
+3. Reads the actual landmark arrays.
+4. Checks array shapes and frame counts.
+5. Handles missing landmarks safely.
+6. Checks timestamps and recording integrity.
+7. Uses the existing sign labels and dictionary where available.
+8. Does not require every recording to have a `sign_id`.
+9. Does not modify or overwrite the original recordings.
+10. Does not silently treat unreviewed recordings as linguistically validated.
+
+Use the recording label and available metadata to establish the initial lookup.
+
+Where multiple recordings exist for one sign, implement a sensible selection mechanism based on available quality information. Prefer technically usable recordings, but preserve the ability to select another recording.
+
+If no suitable recording exists, return a clear message instead of generating fabricated landmark movements.
+
+## 3. BACKEND IMPLEMENTATION
+
+The backend is already built with FastAPI.
+
+Inspect the existing backend before modifying it. Preserve existing working endpoints where possible.
+
+Implement a proper text-to-sign lookup and animation retrieval service.
+
+### Required functionality
+
+**A. Sign lookup**
+
+Accept text from the frontend.
+
+Normalise input by:
+- Trimming whitespace.
+- Handling uppercase and lowercase.
+- Handling basic punctuation.
+- Matching phrases against the available sign dictionary and recording labels.
+
+Initial supported phrases should include:
+- HELLO
+- GOOD MORNING
+
+Do not pretend that this is unrestricted English-to-NSL translation.
+
+**B. Animation retrieval**
+
+When a sign is found, retrieve its corresponding NPZ recording.
+
+Return the animation data in a structured JSON response.
+
+The response should include:
+
+- Sign label.
+- Sign ID, if available.
+- Recording ID.
+- Number of frames.
+- Frame timestamps.
+- Hand landmarks.
+- Face landmarks.
+- Facial blendshapes.
+- Body pose landmarks.
+- Recording information and quality status.
+
+Preserve the temporal ordering of the frames.
+
+Handle missing landmark detections without crashing.
+
+**C. API design**
+
+Create clean endpoints where appropriate, such as:
+
+- `GET /signs` — list available signs.
+- `POST /translate` — process text and resolve supported signs.
+- `GET /signs/{sign_id}/animation` or an equivalent endpoint — retrieve animation data.
+
+You may adapt the endpoint design to the existing backend architecture.
+
+Do not create unnecessary duplicate endpoints.
+
+Use Pydantic response models where appropriate.
+
+Add useful error responses for:
+- Unsupported text.
+- Missing recordings.
+- Invalid recording files.
+- Malformed input.
+
+Do not return misleading success responses when no sign is available.
+
+## 4. FRONTEND IMPLEMENTATION
+
+The frontend is React 19, TypeScript, Vite and Tailwind CSS.
+
+Build the actual SYNC text-to-sign interface.
+
+The interface should have:
+
+### A. Text input area
+
+- A clear text input or textarea.
+- A Translate button.
+- Support for entering phrases such as HELLO and GOOD MORNING.
+- Loading and error states.
+
+### B. Animation stage
+
+Create a dedicated landmark animation viewer.
+
+This is the most important part of this phase.
+
+Use HTML Canvas or another suitable rendering approach to display:
+
+- Two hands with connected skeletal landmarks.
+- Body pose landmarks and connections.
+- Face landmarks.
+- A clear visual representation of the signer's movement.
+
+Use the MediaPipe landmark topology and anatomical connections where appropriate.
+
+The result should look like a human skeletal tracking visualisation, not random dots moving around a screen.
+
+The animation must preserve the actual recorded movement.
+
+### C. Animation controls
+
+Include:
+- Play.
+- Pause.
+- Replay.
+- Playback speed controls.
+- Current frame or progress indicator.
+- A clear sign label.
+
+The animation should play smoothly using the recorded timestamps where possible.
+
+Do not simply loop through frames at an arbitrary speed if the timestamps provide better timing information.
+
+### D. Interface design
+
+Create a clean, modern, professional interface.
+
+The product should feel like a real accessibility and language-technology application.
+
+Use a dark, uncluttered animation stage with visible landmark connections.
+
+Keep the text input and animation stage visually distinct.
+
+The interface must work on desktop and adapt reasonably to smaller screens.
+
+Do not introduce unnecessary dashboard components or decorative sections.
+
+## 5. LANDMARK RENDERING REQUIREMENTS
+
+The landmark viewer must correctly interpret the existing data.
+
+Important:
+
+- Hand arrays use the existing two-hand structure.
+- Face landmarks contain 478 points.
+- Pose landmarks contain 33 points with visibility information.
+- Coordinates are normalised MediaPipe coordinates.
+- Missing detections must not cause the renderer to crash.
+- Landmark connections should follow appropriate MediaPipe topology.
+- Do not confuse anatomical left and right hands.
+- Do not stretch or distort the recorded movements unnecessarily.
+
+Render the face using meaningful landmark connections or a sensible subset of the face topology, rather than indiscriminately drawing 478 unrelated dots.
+
+Ensure that hand and body movements remain visible throughout playback.
+
+## 6. ARCHITECTURE
+
+Keep responsibilities separated.
+
+Suggested organisation:
+
+Backend:
+- Dataset loading.
+- Sign lookup.
+- Animation retrieval.
+- API routes.
+- Response schemas.
+
+Frontend:
+- Text input.
+- API integration.
+- Animation viewer.
+- Playback controls.
+- Loading and error states.
+
+Do not place all application logic in one file.
+
+Do not unnecessarily restructure the cleaned project again.
+
+Keep the existing Three.js avatar prototype intact. Do not remove or break it. The landmark viewer is an intermediate rendering method and should be implemented as a separate component.
+
+## 7. IMPORTANT SCOPE RESTRICTIONS
+
+For this phase:
+
+- Do not train a machine-learning model.
+- Do not build sign recognition from webcam input.
+- Do not implement reverse sign-to-text translation.
+- Do not generate a new 3D avatar.
+- Do not fabricate NSL signs.
+- Do not assume English word order is equivalent to NSL grammar.
+- Do not rewrite the data collection system.
+- Do not delete or overwrite existing recordings.
+- Do not introduce unnecessary dependencies.
+
+The immediate goal is a functioning text-to-recorded-sign animation pipeline.
+
+## 8. TESTING AND VERIFICATION
+
+After implementation, verify the complete workflow.
+
+Test:
+
+1. Backend starts successfully.
+2. Frontend starts successfully.
+3. HELLO resolves to a valid recording.
+4. GOOD MORNING resolves to a valid recording.
+5. Animation data is retrieved successfully.
+6. The landmark viewer renders the data.
+7. Play and pause work.
+8. Replay works.
+9. Playback speed changes work.
+10. Unsupported text produces a clear response.
+11. Missing landmark frames do not crash the application.
+12. Existing avatar functionality remains intact.
+13. Existing data collection functionality remains intact.
+
+Use the actual collected data. Do not substitute fabricated sample arrays to make the interface appear functional.
+
+## 9. FINAL ACCEPTANCE CRITERION
+
+I should be able to:
+
+1. Start the backend.
+2. Start the frontend.
+3. Open SYNC in my browser.
+4. Type HELLO.
+5. Click Translate.
+6. See the actual recorded HELLO movement animated on the screen.
+7. Pause and replay the animation.
+
+I should also be able to repeat the same process with GOOD MORNING.
+
+If a recording has poor tracking quality, explain the limitation and select a better available recording if one exists.
+
+## 10. FINAL REPORT
+
+When complete, report:
+
+- Files created and modified.
+- Backend endpoints implemented.
+- How the dataset loader works.
+- How recordings are selected.
+- How landmark animation is rendered.
+- Tests performed and their actual results.
+- Any remaining limitations.
+
+Do not report a feature as working unless you have actually verified it.
+
+Prioritise a working end-to-end prototype over unnecessary abstractions or excessive engineering.

@@ -1,0 +1,88 @@
+# SYNC Phase 2 — Final Report
+
+## 1. Files created and modified
+
+Created:
+- `backend/app/dataset.py` — dataset loader, quality screening, recording selection and animation payload builder.
+- `backend/app/sign_lookup.py` — text normalisation, alias resolution and `/signs` summaries.
+- `frontend/src/types/animation.ts` — TypeScript types for signs, translations and animation payloads.
+- `frontend/src/lib/api.ts` — typed API client (`VITE_API_BASE_URL` override, default `http://localhost:8000`).
+- `frontend/src/components/landmark/landmarkTopology.ts` — MediaPipe hand/pose connections and face polyline subsets.
+- `frontend/src/components/landmark/LandmarkViewer.tsx` — separate Canvas 2D landmark renderer.
+- `frontend/src/hooks/useAnimationPlayback.ts` — timestamp-driven playback (play/pause/replay/seek/speed/reset).
+- `frontend/src/pages/SignTranslate.tsx` — new text-to-NSL interface at `/translate`.
+- `archive/phase1-placeholder-backend/phrase_store.py`, `archive/phase1-placeholder-backend/retrieval.py` — archived (not deleted) Phase 1 placeholders.
+
+Modified:
+- `backend/app/main.py` — Phase 2 endpoints, Pydantic response models, CORS middleware; version bumped to `0.2.0`.
+- `backend/app/schemas.py` — `SignSummary`, `RecordingSummary`, `AnimationInfo`, `AnimationResponse`, extended `SignUnit` / `TranslationResponse`.
+- `frontend/src/App.tsx` — `/translate` now renders `SignTranslate`; existing `TranslateExperience` preserved intact at `/avatar-demo`; `/avatar-dev` unchanged.
+- `README.md` — documented Phase 2 architecture, endpoints, selection, limitations and placeholder archival.
+
+No recordings, metadata, models, collector/validator scripts or Python dependencies were modified or added.
+
+## 2. Backend endpoints implemented
+
+- `GET /` and `GET /health` — preserved from Phase 1 (`status: "healthy"`, `version: "0.2.0"`).
+- `GET /signs` — lists all labels found in `recordings.jsonl` with phrase, aliases, `sign_id` if available, usable recording count, best recording summary, linguistic validation status and limitation.
+- `POST /translate` — normalises text, resolves supported sign, returns `sign_units` with `animation_endpoint`; returns `404` with a clear detail for unsupported text or no suitable recording, and `422` for blank input.
+- `GET /signs/{sign_key}/animation` — returns frame-by-frame landmark arrays (`hands`, `face`, `blendshapes`, `pose`), `timestamps`, `frame_count`, `duration_ms`, `label`, `sign_id`, `recording_id` and `recording_info` (quality scores, coverage, selection reason, available alternatives). Optional `?recording_id=...` selects a specific usable recording; invalid/unknown/unsuitable IDs return `400`/`404`.
+- CORS middleware allows browser calls from the Vite dev server.
+
+## 3. How the dataset loader works
+
+`backend/app/dataset.py` resolves `data/` and `models/` from the project root (no dependence on current working directory):
+
+1. `load_metadata()` reads all 29 lines of `data/metadata/recordings.jsonl`; `load_dictionary()` reads `data/metadata/sign_dictionary.json`.
+2. `_resolve_recording_path()` maps each metadata `file_path` safely inside `data/` and checks existence.
+3. `load_npz()` loads NPZ arrays and validates expected shapes: `hands (T,2,21,3)`, `face (T,478,3)`, `blendshapes (T,52)`, `pose (T,33,4)`, `timestamps (T,)`.
+4. `evaluate_recording()` checks frame-count consistency, metadata frame mismatch, timestamp integrity, per-frame coverage masks (hand union, right/left/both hands, face, pose with visibility >= 0.5), ambiguous handedness rate, quality status and linguistic review status. NaN/Inf values are sanitised to zeros.
+5. `animation_payload()` serialises rounded landmark arrays, relative millisecond timestamps from the first frame, and recording info for the frontend.
+6. Original files are read-only; no `sign_id` is required; `quality_status == "approved"` is never treated as linguistic approval.
+
+## 4. How recordings are selected
+
+Minimum technical thresholds: hand union coverage >= 70%, face coverage >= 40%, pose coverage >= 70%. Score = `0.35*hand_union + 0.20*both_hands + 0.15*face + 0.15*pose + 0.10*(1-ambiguous_rate) + 0.05*min(frames/60,1) + 0.25 (approved) + 0.05 (has sign_id)`.
+
+Candidates are sorted by `(usable, quality_score, frame_count)` descending. `select_recording()` returns the best usable candidate, or an alternative by explicit `recording_id` (only if usable), or `None` when no recording is suitable — never fabricated arrays.
+
+Actual selections on the existing dataset:
+- `HELLO` -> `SIGNER_001_HELLO_001` (`approved`, 64 frames, score 1.30, hands/face/pose 100%).
+- `GOOD MORNING` -> `SIGNER_001_GOOD_MORNING_001` (`pending_review`, 61 frames, score 0.83, hand union 100%, face 66%, pose 100%).
+- `GOOD AFTERNOON` -> rejected (best hand union ~61% < 70%); `/translate` returns a clear no-suitable-recording message.
+
+## 5. How landmark animation is rendered
+
+`LandmarkViewer.tsx` is a standalone Canvas 2D component, separate from the unchanged Three.js avatar:
+- 4:3 aspect-preserving uniform scaling inside a dark grid stage (normalised MediaPipe coordinates, no stretching).
+- Pose: 31 MediaPipe connections + joints, gated by visibility >= 0.5.
+- Face: meaningful closed polylines (face oval, eyes, outer/inner lips) and open lines (brows, nose bridge/tip), not 478 unconnected dots.
+- Hands: 21-point MediaPipe skeleton for two slots — slot 0 = anatomical Right (violet), slot 1 = anatomical Left (cyan) — plus dashed wrist-to-pose-wrist links.
+- Zero, NaN, non-finite or missing points are skipped without crashing.
+- `useAnimationPlayback.ts` drives `frameIndex` with `requestAnimationFrame` using the recorded `timestamps`, with play, pause, replay, speed (0.5x/1x/1.5x/2x), frame slider, time/frame counter, recording selector and auto-play on load. `SignTranslate.tsx` displays quality/linguistic status and an explicit prototype disclaimer.
+
+## 6. Tests performed and actual results
+
+- Backend `TestClient` matrix (`backend/app/main.py`):
+  - `GET /`, `GET /health` -> `200`.
+  - `GET /signs` -> `200` (3 labels: `HELLO` 10/10 usable, `GOOD_MORNING` 8/9 usable, `GOOD_AFTERNOON` 0/10 usable).
+  - `POST /translate` `"HELLO"` -> `200`, `SIGNER_001_HELLO_001`; `"  Good Morning! "` -> `200`, `SIGNER_001_GOOD_MORNING_001`; `"good afternoon"` -> `404` (no suitable recording); `"how are you?"` -> `404` (unsupported); `"   "` -> `422`.
+  - `GET /signs/HELLO/animation` -> `200` (64 frames, timestamps `[0, 79, 152, ...]`, 10 alternatives); `GET /signs/GOOD_MORNING/animation` -> `200` (61 frames); `?recording_id=SIGNER_001_HELLO_004` -> `200` (63 frames, "Explicit recording selected"); unknown ID -> `404`; `GOOD_AFTERNOON` -> `404`.
+- Live `uvicorn app.main:app --host 127.0.0.1 --port 8000`: `/health` -> `200`, `/signs` with `Origin: http://127.0.0.1:5173` -> `200` + `Access-Control-Allow-Origin: *`, `POST /translate` `"Good morning!"` -> `200`.
+- Frontend `npm run lint`: passes with only the pre-existing `frontend/src/components/ui/button.tsx:43` warning.
+- `npx tsc -b` + `npx vite build`: succeeded, 2260 modules transformed, built in 8.79s; only the pre-existing `AvatarStage` >500 kB chunk warning.
+- `vite:command-lock` was caused by leftover background Vite dev processes started during verification (PID 7208 on `:4173`, then PID 7520 on `:5173`) and their stale `node_modules/.vite/lock` file. Stopped all Vite/Node processes, removed the stale lock, and verified `npm run dev -- --host` starts cleanly with no lock error and serves `/translate` -> `200`; no background Vite process was left running so the user's own `npm run dev -- --host` works. `POST http://localhost:8000/translate` with `Origin: http://localhost:5173` -> `200` + `Access-Control-Allow-Origin: *`.
+- Missing-landmark handling: temp NPZ copy (original untouched) with zeroed hand/face/pose frame 0 and NaN in hand frame 3 serialized cleanly (`nan -> [0,0,0]`); `landmarkTopology.isDetected()` returns `false` for zero, undefined and NaN points and `true` for valid coordinates.
+- Read-only baseline validators unchanged: `inspect_data.py` 29 recordings, 1 PASS / 28 FAIL (`missing sign_id`); `validate_recording_quality.py` 29 recordings, 22 warnings / 19 errors.
+- `data_collection/collector/collect_multimodal.py` and the Three.js avatar prototype files were left untouched.
+
+Not automated in this session: visual browser click-through of play/pause/replay/speed. The UI components compile, typecheck and are served by Vite, but final on-screen visual confirmation should be done in a browser.
+
+## 7. Remaining limitations
+
+- Only `HELLO` and `GOOD MORNING` produce animations; other input returns a clear unsupported/no-suitable-recording message rather than fabricated motion.
+- 28 of 29 recordings lack `sign_id`; `sign_dictionary.json` contains only `NSL_GREETINGS_001` / `HELLO` with `linguistic_review.status: "pending"`. Technical quality screening does not establish linguistic correctness.
+- This is a recorded-landmark playback prototype, not unrestricted English-to-NSL translation, sign recognition from webcam, ML training, reverse translation or a new 3D avatar.
+- Pre-existing warnings remain: `button.tsx:43` lint warning, `AvatarStage` chunk-size warning, `inspect_data.py` missing `sign_id` errors, quality validator warnings/errors.
+
+To try it: start the backend (`uvicorn app.main:app --port 8000` from `backend/`), start the frontend (`npm run dev` from `frontend/`), open `/translate`, type `HELLO` or `GOOD MORNING`, click Translate, then use Play/Pause/Replay and speed controls.
