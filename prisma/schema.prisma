@@ -1,0 +1,183 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider  = "prisma-client-py"
+  interface = "asyncio"
+}
+
+model Dictionary {
+  id           Int      @id @default(autoincrement())
+  version      String   @unique
+  language     String
+  languageCode String   @map("language_code")
+  sourceFile   String   @map("source_file")
+  signs        Sign[]
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@map("dictionaries")
+}
+
+model Sign {
+  id                    Int           @id @default(autoincrement())
+  label                 String        @unique
+  phrase                String
+  gloss                 String
+  signId                String?       @unique @map("sign_id")
+  category              String?
+  language              String        @default("Nigerian Sign Language")
+  description           String?
+  englishMeanings       String[]      @map("english_meanings")
+  handConfiguration     Json?         @map("hand_configuration")
+  linguisticInformation Json?         @map("linguistic_information")
+  regionalVariants      Json          @default("[]") @map("regional_variants")
+  reviewStatus          String        @default("pending") @map("review_status")
+  reviewerId            String?       @map("reviewer_id")
+  reviewDate            String?       @map("review_date")
+  reviewNotes           String?       @map("review_notes")
+  inDictionary          Boolean       @default(false) @map("in_dictionary")
+  dictionaryRaw         Json?         @map("dictionary_raw")
+  dictionaryId          Int?          @map("dictionary_id")
+  dictionary            Dictionary?   @relation(fields: [dictionaryId], references: [id], onDelete: SetNull)
+  recordings            Recording[]
+  signers               Signer[]      @relation("SignSigners")
+  createdAt             DateTime      @default(now()) @map("created_at")
+  updatedAt             DateTime      @updatedAt @map("updated_at")
+
+  @@index([category])
+  @@map("signs")
+}
+
+model Signer {
+  signerId  String    @id @map("signer_id")
+  notes     String?
+  signs     Sign[]    @relation("SignSigners")
+  recordings Recording[]
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  @@map("signers")
+}
+
+model Recording {
+  recordingId                 String              @id @map("recording_id")
+  signerId                    String              @map("signer_id")
+  signer                      Signer              @relation(fields: [signerId], references: [signerId], onDelete: Restrict)
+  label                       String
+  signDbId                    Int?                @map("sign_db_id")
+  sign                        Sign?               @relation(fields: [signDbId], references: [id], onDelete: SetNull)
+  signId                      String?             @map("sign_id")
+  category                    String?
+  repetition                  Int?
+  recordingType               String?             @map("recording_type")
+  filePath                    String              @map("file_path")
+  recordingStatus             String?             @map("recording_status")
+  qualityStatus               String?             @map("quality_status")
+  reviewerId                  String?             @map("reviewer_id")
+  frames                      Int                 @default(0)
+  recordingFps                Float?              @map("recording_fps")
+  rightDetectionRate          Float?              @map("right_detection_rate")
+  leftDetectionRate           Float?              @map("left_detection_rate")
+  bothDetectionRate           Float?              @map("both_detection_rate")
+  faceDetectionRate           Float?              @map("face_detection_rate")
+  poseDetectionRate           Float?              @map("pose_detection_rate")
+  ambiguousFrameRate          Float?              @map("ambiguous_frame_rate")
+  recordedAt                  DateTime?           @map("recorded_at")
+  schemaVersion               Int?                @map("schema_version")
+  expectedHands               Int?                @map("expected_hands")
+  inputFrameMirrored          Boolean             @default(false) @map("input_frame_mirrored")
+  diagnosticOnly              Boolean             @default(false) @map("diagnostic_only")
+  fileExists                  Boolean             @default(true) @map("file_exists")
+  fileSizeBytes               Int?                @map("file_size_bytes")
+  fileSha256                  String?             @map("file_sha256")
+  evaluatedFrameCount         Int                 @default(0) @map("evaluated_frame_count")
+  durationMs                  Float               @default(0) @map("duration_ms")
+  usable                      Boolean             @default(false)
+  qualityScore                Float               @default(0) @map("quality_score")
+  rightCoverage               Float               @default(0) @map("right_coverage")
+  leftCoverage                Float               @default(0) @map("left_coverage")
+  handUnionCoverage           Float               @default(0) @map("hand_union_coverage")
+  bothHandsCoverage           Float               @default(0) @map("both_hands_coverage")
+  faceCoverage                Float               @default(0) @map("face_coverage")
+  poseCoverage                Float               @default(0) @map("pose_coverage")
+  issues                      String[]
+  warnings                    String[]
+  linguisticValidationStatus  String              @default("unreviewed") @map("linguistic_validation_status")
+  rawMetadata                 Json                @map("raw_metadata")
+  npzMetadata                 Json?               @map("npz_metadata")
+  landmarks                   RecordingLandmarks?
+  createdAt                   DateTime            @default(now()) @map("created_at")
+  updatedAt                   DateTime            @updatedAt @map("updated_at")
+
+  @@index([label])
+  @@index([signerId])
+  @@index([signId])
+  @@map("recordings")
+}
+
+model RecordingLandmarks {
+  recordingId        String    @id @map("recording_id")
+  recording          Recording @relation(fields: [recordingId], references: [recordingId], onDelete: Cascade)
+  frameCount         Int       @map("frame_count")
+  timestamps         Json
+  hands              Json
+  face               Json
+  blendshapes        Json
+  pose               Json
+  rawHandCounts      Json?     @map("raw_hand_counts")
+  handednessLabels   Json?     @map("handedness_labels")
+  ambiguousFrames    Json?     @map("ambiguous_frames")
+  assignmentMethods  Json?     @map("assignment_methods")
+
+  @@map("recording_landmarks")
+}
+
+model AsrEvaluationRun {
+  id          Int                 @id @default(autoincrement())
+  runKey      String              @unique @map("run_key")
+  createdAt   DateTime?           @map("evaluated_at")
+  provider    String
+  model       String
+  endpoint    String?
+  samplesTotal Int                @map("samples_total")
+  overallWer  String?             @map("overall_wer")
+  notes       String[]
+  sourceFile  String              @map("source_file")
+  samples     AsrEvaluationSample[]
+  importedAt  DateTime            @default(now()) @map("imported_at")
+
+  @@map("asr_evaluation_runs")
+}
+
+model AsrEvaluationSample {
+  id                   String           @id
+  runId                Int              @map("run_id")
+  run                  AsrEvaluationRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  url                  String?
+  filename             String
+  localAudioPath       String?          @map("local_audio_path")
+  speaker              String?
+  gender               String?
+  accent               String?
+  speed                String?
+  environment          String?
+  sampleType           String?          @map("sample_type")
+  source               String?
+  consentNote          String?          @map("consent_note")
+  groundTruth          String?          @map("ground_truth")
+  groundTruthVerified  Boolean          @default(false) @map("ground_truth_verified")
+  transcript           String?
+  detectedLanguage     String?          @map("detected_language")
+  provider             String?
+  model                String?
+  audioDurationS       Float?           @map("audio_duration_s")
+  processingS          Float?           @map("processing_s")
+  segments             Int?
+  wer                  String?
+
+  @@index([runId])
+  @@map("asr_evaluation_samples")
+}

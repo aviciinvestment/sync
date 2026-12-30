@@ -29,6 +29,7 @@ dist-ssr
 venv/
 **/__pycache__/
 **/*.pyc
+.pytest_cache/
 
 # Environment files
 .env

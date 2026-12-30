@@ -1,6 +1,7 @@
 from dataclasses import dataclass, field
 import json
 from pathlib import Path
+import time
 from typing import Any, Optional
 
 import numpy as np
@@ -85,7 +86,41 @@ class RecordingCandidate:
         }
 
 
+_CACHE_TTL_SECONDS = 5.0
+_CACHE: dict[str, tuple[float, Any]] = {}
+
+
+def _cache_get(key: str) -> Optional[Any]:
+    item = _CACHE.get(key)
+    if item is None:
+        return None
+    expires, value = item
+    if time.monotonic() >= expires:
+        _CACHE.pop(key, None)
+        return None
+    return value
+
+
+def _cache_set(key: str, value: Any) -> None:
+    _CACHE[key] = (time.monotonic() + _CACHE_TTL_SECONDS, value)
+
+
 def load_metadata() -> list[dict[str, Any]]:
+    cached = _cache_get("metadata")
+    if cached is not None:
+        return [dict(r) for r in cached]
+
+    try:
+        from app.db import is_database_available, load_metadata_from_db
+
+        if is_database_available():
+            db_records = load_metadata_from_db()
+            if db_records:
+                _cache_set("metadata", db_records)
+                return [dict(r) for r in db_records]
+    except Exception:
+        pass
+
     if not METADATA_FILE.exists():
         raise DatasetError(f"Metadata file not found: {METADATA_FILE}")
 
@@ -101,15 +136,33 @@ def load_metadata() -> list[dict[str, Any]]:
                 continue
             if isinstance(record, dict) and record.get("file_path"):
                 records.append(record)
-    return records
+    _cache_set("metadata", records)
+    return [dict(r) for r in records]
 
 
 def load_dictionary() -> dict[str, Any]:
+    cached = _cache_get("dictionary")
+    if cached is not None:
+        return cached
+
+    try:
+        from app.db import is_database_available, load_dictionary_from_db
+
+        if is_database_available():
+            db_dict = load_dictionary_from_db()
+            if isinstance(db_dict, dict) and "signs" in db_dict:
+                _cache_set("dictionary", db_dict)
+                return db_dict
+    except Exception:
+        pass
+
     if not DICTIONARY_FILE.exists():
         return {"signs": []}
     with DICTIONARY_FILE.open("r", encoding="utf-8") as handle:
         data = json.load(handle)
-    return data if isinstance(data, dict) else {"signs": []}
+    result = data if isinstance(data, dict) else {"signs": []}
+    _cache_set("dictionary", result)
+    return result
 
 
 def dictionary_lookups() -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
@@ -145,9 +198,27 @@ def _nonzero_mask(array: np.ndarray) -> np.ndarray:
 
 
 def load_npz(file_path: Path) -> dict[str, np.ndarray]:
+    cache_key = f"npz:{file_path.resolve()}"
+    cached = _cache_get(cache_key)
+    if cached is not None:
+        return {k: v.copy() for k, v in cached.items()}
+
+    try:
+        from app.db import is_database_available, load_npz_from_db
+
+        if is_database_available():
+            db_arrays = load_npz_from_db(DATA_DIR, file_path)
+            if db_arrays is not None:
+                _cache_set(cache_key, db_arrays)
+                return {k: v.copy() for k, v in db_arrays.items()}
+    except Exception:
+        pass
+
     try:
         with np.load(file_path, allow_pickle=False) as archive:
-            return {key: archive[key].copy() for key in archive.files}
+            arrays = {key: archive[key].copy() for key in archive.files}
+            _cache_set(cache_key, arrays)
+            return arrays
     except (OSError, ValueError, KeyError) as exc:
         raise InvalidRecordingError(f"Could not read recording {file_path}: {exc}") from exc
 
@@ -300,12 +371,11 @@ def load_candidates(label: Optional[str] = None) -> list[RecordingCandidate]:
             path = _resolve_recording_path(str(metadata["file_path"]))
         except InvalidRecordingError:
             continue
-        if not path.exists():
-            continue
         try:
             arrays = load_npz(path)
-            candidate = evaluate_recording(metadata, arrays, path)
         except InvalidRecordingError as exc:
+            if not path.exists():
+                continue
             candidate = RecordingCandidate(
                 metadata=metadata,
                 file_path=path,
@@ -314,6 +384,8 @@ def load_candidates(label: Optional[str] = None) -> list[RecordingCandidate]:
                 usable=False,
                 issues=[str(exc)],
             )
+        else:
+            candidate = evaluate_recording(metadata, arrays, path)
         candidates.append(candidate)
 
     candidates.sort(

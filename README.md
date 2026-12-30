@@ -38,6 +38,14 @@ SYNC/
 ├── models/
 │   └── mediapipe/             hand_landmarker.task, face_landmarker.task, pose_landmarker.task
 │
+├── prisma/
+│   ├── schema.prisma          PostgreSQL schema for Prisma ORM (Prisma Client Python)
+│   └── migrations/            Versioned SQL migrations
+│
+├── scripts/
+│   ├── prisma_cli.py          Prisma CLI wrapper (loads .env, local engines and venv PATH)
+│   └── seed_database.py       Idempotent seed script importing dataset + ASR evaluation data into PostgreSQL
+│
 ├── docs/
 │   ├── AUDIT.md               Pre-cleanup codebase audit
 │   └── avatar_starter_kit/    Original starter kit ZIP and documentation
@@ -103,6 +111,51 @@ uvicorn app.main:app --reload --port 8000
 ```
 
 Routes: `GET /`, `GET /health`, `GET /signs`, `POST /translate` with `{"text": "hello"}`, and `GET /signs/HELLO/animation` (optional `?recording_id=...`). Interactive docs at `http://localhost:8000/docs`. The frontend defaults to `http://localhost:8000` and can be overridden with `VITE_API_BASE_URL`.
+
+## PostgreSQL database with Prisma ORM
+
+The backend stores dataset and evaluation data in a PostgreSQL database (`sync_db`) using **Prisma ORM** (`prisma==0.15.0` Python client, Prisma CLI `5.17.0`).
+
+- **Connection**: configured via `DATABASE_URL` in root `.env` (example value in `.env.example`: `postgresql://sync_user:sync_dev_password@localhost:5432/sync_db?schema=public`).
+- **Schema**: `prisma/schema.prisma`, baseline migration `prisma/migrations/20261230163000_init/migration.sql`.
+- **Tables**:
+  - `dictionaries` — dictionary version, language and language code from `data/metadata/sign_dictionary.json`.
+  - `signs` — sign entries for all labels (`HELLO`, `GOOD_MORNING`, `GOOD_AFTERNOON`), with `sign_id` (`NSL_GREETINGS_001` where assigned), gloss, phrase, English meanings, hand configuration, linguistic info, regional variants and linguistic review fields; linked to dictionaries and signers.
+  - `signers` — signers referenced by recordings and the dictionary.
+  - `recordings` — all 29 metadata rows from `recordings.jsonl` (every original field preserved in `raw_metadata`), plus file size/SHA-256, NPZ scalar flags (`schema_version`, `expected_hands`, `diagnostic_only`, `input_frame_mirrored`), and computed technical quality metrics (coverage, `usable`, `quality_score`, `issues`, `warnings`, linguistic validation status).
+  - `recording_landmarks` — full landmark arrays from the NPZ files (`hands`, `face`, `blendshapes`, `pose`, `timestamps`, plus `raw_hand_counts`, `handedness_labels`, `ambiguous_frames`, `assignment_methods`) for all 19 NPZ files present on disk. The 10 `GOOD_AFTERNOON` metadata rows reference NPZ files not present in `data/raw/`, so they are stored with `file_exists = false` and no fabricated landmark arrays.
+  - `asr_evaluation_runs` and `asr_evaluation_samples` — Groq Nigerian-English ASR evaluation summary, notes and all 6 public samples (metadata, ground truth, unverified-transcript flag, transcripts, durations, WER status) from `docs/asr_evaluation/`.
+
+### Starting PostgreSQL (this machine)
+
+PostgreSQL 19 is installed at `C:\Program Files\PostgreSQL\19` without a registered Windows service. Start/stop it with:
+
+```powershell
+& "C:\Program Files\PostgreSQL\19\bin\pg_ctl.exe" start -D "C:\Program Files\PostgreSQL\19\data" -w
+& "C:\Program Files\PostgreSQL\19\bin\pg_ctl.exe" stop -D "C:\Program Files\PostgreSQL\19\data" -w
+```
+
+### Pushing schema, generating Prisma client and seeding data
+
+Run from the repository root using the project virtual environment:
+
+```powershell
+.venv\Scripts\python.exe scripts\prisma_cli.py db push
+.venv\Scripts\python.exe scripts\prisma_cli.py generate
+.venv\Scripts\python.exe scripts\seed_database.py
+```
+
+`scripts/prisma_cli.py` and `backend/app/db.py` point Prisma at locally cached engine binaries (`%USERPROFILE%\.cache\prisma-python\query-engine-windows.exe` and the npm `@prisma/engines` schema engine) so Prisma does not re-download engines or bootstrap a separate Node environment.
+
+### Backend database integration
+
+`backend/app/db.py` manages a Prisma client on a dedicated background event loop. `backend/app/dataset.py` reads recording metadata, sign dictionary and landmark arrays from PostgreSQL via Prisma first (with short-lived caching), and transparently falls back to `recordings.jsonl`, `sign_dictionary.json` and NPZ files if PostgreSQL is unreachable. No API response schemas changed.
+
+### Database tests
+
+```powershell
+.venv\Scripts\python.exe -m pytest backend/tests/test_database.py -v
+```
 
 ## Running data collection
 
