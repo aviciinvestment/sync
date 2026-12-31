@@ -3,7 +3,11 @@ import type { AnimationResponse } from "@/types/animation"
 
 const EMPTY_TIMESTAMPS: number[] = []
 
-export function useAnimationPlayback(animation: AnimationResponse | null) {
+export function useAnimationPlayback(animation: AnimationResponse | null, opts?: { onEnded?: () => void }) {
+  const onEndedRef = useRef<(() => void) | undefined>(undefined)
+  useEffect(() => {
+    onEndedRef.current = opts?.onEnded
+  }, [opts?.onEnded])
   const [frameIndex, setFrameIndex] = useState(0)
   const [playing, setPlaying] = useState(false)
   const [speed, setSpeed] = useState(1)
@@ -56,6 +60,7 @@ export function useAnimationPlayback(animation: AnimationResponse | null) {
         playheadRef.current = totalDurationMs
         setFrame(lastIndex)
         setPlaying(false)
+        onEndedRef.current?.()
         return
       }
 

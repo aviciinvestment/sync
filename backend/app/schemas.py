@@ -25,6 +25,18 @@ class SignUnit(BaseModel):
     quality_status: Optional[str] = None
     linguistic_validation_status: Optional[str] = None
     message: Optional[str] = None
+    validation_status: Optional[str] = None
+    provenance: Optional[str] = None
+
+
+class GlossEntry(BaseModel):
+    gloss: str
+    source: str
+    validation_status: str
+    provenance: str
+    supported: bool
+    recording_id: Optional[str] = None
+    note: Optional[str] = None
 
 
 class TranslationResponse(BaseModel):
@@ -35,6 +47,11 @@ class TranslationResponse(BaseModel):
     confidence: Optional[float] = None
     status: str
     message: str
+    gloss_sequence: list[str] = Field(default_factory=list)
+    gloss_entries: list[GlossEntry] = Field(default_factory=list)
+    unsupported_tokens: list[str] = Field(default_factory=list)
+    translation_note: Optional[str] = None
+    context_resolution: Optional[dict[str, Any]] = None
 
 
 class RecordingSummary(BaseModel):
@@ -135,9 +152,51 @@ class ContextInterpretationModel(BaseModel):
     confidence: float = 0.0
     source: str
     notes: list[str] = Field(default_factory=list)
+    context_used: bool = False
+    resolved_references: list[str] = Field(default_factory=list)
+    resolved_meaning: str = ""
+    context_notes: list[str] = Field(default_factory=list)
 
 
 class SpeechTranslationResponse(BaseModel):
     transcription: TranscriptionResponse
     interpretation: ContextInterpretationModel
     translation: TranslationResponse
+
+
+class ConversationSummary(BaseModel):
+    id: str
+    title: str
+    created_at: Optional[str] = None
+    updated_at: Optional[str] = None
+    message_count: int = 0
+
+
+class ConversationMessage(BaseModel):
+    id: str
+    conversation_id: str
+    role: str
+    input_text: Optional[str] = None
+    transcript_text: Optional[str] = None
+    audio_file_name: Optional[str] = None
+    transcription: Optional[TranscriptionResponse] = None
+    interpretation: Optional[ContextInterpretationModel] = None
+    translation: Optional[TranslationResponse] = None
+    created_at: Optional[str] = None
+
+
+class ConversationDetail(BaseModel):
+    id: str
+    title: str
+    created_at: Optional[str] = None
+    updated_at: Optional[str] = None
+    context: dict[str, Any] = Field(default_factory=dict)
+    messages: list[ConversationMessage] = Field(default_factory=list)
+
+
+class ConversationCreate(BaseModel):
+    title: Optional[str] = None
+
+
+class ConversationRename(BaseModel):
+    title: str

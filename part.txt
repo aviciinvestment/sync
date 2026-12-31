@@ -1,93 +1,539 @@
-# SYNC — ASR Validation and Frontend Microphone Repair
+SYNC — MILESTONE 4.4: UI RESTRUCTURING, SAFE AREA CORRECTION,
+PERSISTENT CONVERSATIONS AND CONTEXT-AWARE NSL TRANSLATION
 
-Work on the current SYNC codebase. Do not proceed to Milestone 2 yet.
+PROJECT CONTEXT
 
-## TASK 1: Validate Groq ASR
+SYNC is an existing English-to-Nigerian Sign Language (NSL) translation
+application built with:
 
-1. Inspect the existing Groq ASR implementation.
-2. Confirm that `whisper-large-v3-turbo` is correctly configured.
-3. Create an organised evaluation procedure for at least 10 Nigerian English audio recordings.
-4. Include different speakers, genders, accents, speaking speeds and recording environments.
-5. Include short sentences, longer conversations, questions, commands and negations.
-6. Obtain manually verified transcripts as ground truth.
-7. Calculate Word Error Rate (WER) for each recording and the overall dataset.
-8. Record audio duration, API processing time, language detected and transcription output.
-9. Test noisy recordings and different supported audio formats.
-10. Test invalid API keys, rate limits, empty audio, oversized files and network failures.
-11. Produce an ASR evaluation report with actual results.
-12. Do not invent test recordings, transcripts or accuracy figures. Clearly identify any tests that could not be performed.
+- React
+- Vite
+- TypeScript
+- Tailwind CSS
+- FastAPI
+- Python
+- PostgreSQL
+- Capacitor for Android
 
-Do not collect or retain other people's recordings without their consent.
+The application currently works on the web and has been packaged
+successfully as an Android application.
 
-## TASK 2: Fix the frontend microphone
+The Android application has been installed and tested on a physical
+Android phone. Backend connectivity has also been established.
 
-The microphone recording feature in `frontend/src/pages/Conversation.tsx` is currently not working.
+I now want to simplify the application interface and introduce a
+proper conversation-based translation experience.
 
-Investigate and fix the actual cause.
+IMPORTANT:
+Apply all frontend changes to BOTH the web application and Android
+application. They share the same frontend codebase.
 
-Check:
+Do not migrate to React Native or Expo.
 
-1. `navigator.mediaDevices.getUserMedia`.
-2. Browser microphone permissions.
-3. Secure context requirements (localhost/HTTPS).
-4. MediaRecorder browser compatibility.
-5. Supported audio MIME types using `MediaRecorder.isTypeSupported()`.
-6. Correct microphone stream initialisation.
-7. MediaRecorder start, stop and dataavailable event handling.
-8. Correct Blob creation and audio file generation.
-9. Correct audio format and filename when submitting to the backend.
-10. Frontend API request and backend upload compatibility.
-11. Proper cleanup of microphone tracks after recording.
-12. Recording state management and error messages.
+==================================================
+PART 1 — SIMPLIFY APPLICATION NAVIGATION
+==================================================
 
-The interface must clearly show:
-- Microphone permission status.
-- Recording status.
-- Recording duration.
-- Stop recording control.
-- Audio playback before submission.
-- Retake recording option.
-- Submit recording for transcription.
-- Clear error messages when microphone access fails.
+The application should have ONLY THREE PRIMARY NAVIGATION PAGES:
 
-Ensure the microphone works in the actual browser, not just through mocked tests.
+1. HOME
+2. HISTORY
+3. SETTINGS
 
-## TASK 3: End-to-end verification
+Place these three items in the bottom navigation bar on mobile
+and Android.
 
-Test the complete workflow:
+For desktop web, implement an appropriate responsive navigation
+layout while preserving the same three destinations.
 
-1. Open the SYNC Conversation page.
-2. Grant microphone permission.
-3. Record actual speech.
-4. Stop the recording.
-5. Play back the captured audio.
-6. Submit it to the backend.
-7. Confirm the backend receives the audio.
-8. Confirm Groq transcribes it.
-9. Display the returned transcript in the frontend.
-10. Test the voice-note translation endpoint and report any downstream NSL limitations separately.
+REMOVE THE FOLLOWING AS SEPARATE PAGES:
 
-Also test uploading an existing audio file independently of microphone recording.
+- Translate page
+- Speech page
+- Profile page
 
-## STRICT REQUIREMENTS
+Do not merely hide these pages from navigation.
 
-- Preserve all Phase 2 functionality.
-- Do not modify existing recordings or the sign dictionary.
-- Do not expose API credentials to the frontend.
-- Do not replace Groq with a local ASR model.
-- Do not fabricate Nigerian English accuracy results.
-- Do not build the live microphone WebSocket yet.
-- Do not begin Android integration.
-- Do not begin Milestone 2.
-- Avoid unnecessary dependencies.
+Remove unnecessary routes, navigation references and redundant
+page implementations where safe.
 
-At completion, provide:
-1. Root cause of the microphone problem.
-2. Files modified.
-3. Fixes implemented.
-4. Actual microphone test results.
-5. Actual Groq transcription results.
-6. WER evaluation results, if sufficient ground-truth recordings are available.
-7. Outstanding limitations.
+However, preserve the useful functionality currently contained
+in those pages.
 
-Do not report a feature as working unless it has actually been tested.
+Specifically:
+
+- Integrate text translation into HOME.
+- Integrate speech recognition and audio input into HOME.
+- Integrate profile functionality into SETTINGS.
+- Integrate useful preferences into SETTINGS.
+
+Do not remove existing backend services or translation endpoints
+just because their original frontend pages are being removed.
+
+==================================================
+PART 2 — HOME PAGE: CONVERSATION-BASED INTERFACE
+==================================================
+
+Transform HOME into the central SYNC translation interface.
+
+The interface should follow a clean, modern conversational design
+similar to ChatGPT, but its PRIMARY PURPOSE must remain
+English-to-NSL translation.
+
+This is NOT a general-purpose chatbot.
+
+Users should be able to:
+
+1. Start a new conversation.
+2. Type English text.
+3. Submit spoken input through the microphone.
+4. Upload voice notes where supported.
+5. View their submitted messages.
+6. View the interpreted meaning of their messages.
+7. View the generated NSL gloss.
+8. View corresponding recorded NSL sign animations.
+9. Play and control sign animations.
+10. Continue translating within the same conversation.
+11. Start another conversation without losing previous conversations.
+
+Each conversation must maintain its own independent context.
+
+The conversation interface should clearly distinguish:
+
+- User's original English input.
+- Contextual interpretation.
+- NSL gloss output.
+- Available sign animations.
+- Unsupported vocabulary or signs.
+
+Do not make the interface unnecessarily complicated.
+
+Prioritise a clean message layout, accessible input area,
+microphone control and clear animation presentation.
+
+==================================================
+PART 3 — HISTORY: MULTIPLE PERSISTENT CONVERSATIONS
+==================================================
+
+Build a proper conversation management system.
+
+The History page must not be a single undifferentiated history
+screen.
+
+Implement a structure similar to ChatGPT's conversation history.
+
+REQUIREMENTS:
+
+1. Every new conversation receives a unique conversation ID.
+2. Automatically save conversations and their messages.
+3. Display a list of previous conversations.
+4. Generate meaningful conversation titles, preferably from
+   the first user message.
+5. Allow users to reopen previous conversations.
+6. Restore the complete message history when reopened.
+7. Allow users to continue an existing conversation.
+8. Allow users to rename conversations.
+9. Allow users to delete individual conversations with confirmation.
+10. Provide a conversation search function.
+11. Allow users to start a new conversation from History.
+12. Preserve conversations across application restarts and sessions.
+
+Each conversation must remain independent.
+
+Messages from one conversation must never contaminate another
+conversation's contextual translation.
+
+Inspect the existing PostgreSQL database and backend architecture
+before implementing persistence.
+
+Reuse existing infrastructure where possible.
+
+Do not create unnecessary duplicate tables or storage systems.
+
+==================================================
+PART 4 — CONTEXT-AWARE ENGLISH-TO-NSL TRANSLATION
+==================================================
+
+THIS IS ONE OF THE MOST IMPORTANT REQUIREMENTS.
+
+SYNC IS NOT A GENERAL-PURPOSE CHATBOT.
+
+Its primary purpose is to understand English input and translate
+its intended meaning into Nigerian Sign Language.
+
+Conversation context must directly improve the accuracy of
+the English-to-NSL translation process.
+
+Do not implement conversational memory merely to make SYNC
+answer questions or explain topics.
+
+The context must be consumed by the actual NSL translation
+and gloss-generation pipeline.
+
+A. CONTEXTUAL UNDERSTANDING
+
+Before generating an NSL gloss, examine the current English input
+alongside relevant previous messages in that conversation.
+
+Use conversational context to resolve:
+
+- Ambiguous words.
+- Pronouns and references.
+- Implied subjects and objects.
+- Previously established people, places and entities.
+- Temporal references.
+- Meaning that depends on preceding statements.
+- Words with multiple possible meanings.
+- Context-dependent expressions.
+
+For example:
+
+Previous message:
+"I went to the bank yesterday."
+
+Current message:
+"I deposited some money there."
+
+SYNC should understand that "there" refers to the bank
+mentioned in the preceding message.
+
+Another example:
+
+Previous context:
+The conversation concerns depositing money and financial
+transactions.
+
+Current input:
+"I am going to the bank."
+
+The contextual interpretation should identify BANK as a
+financial institution rather than a riverbank.
+
+B. CONTEXTUAL TRANSLATION PIPELINE
+
+Implement the following logical processing sequence:
+
+English text or speech
+        |
+        v
+Current conversation context retrieval
+        |
+        v
+Contextual semantic interpretation
+        |
+        v
+Reference and ambiguity resolution
+        |
+        v
+NSL linguistic translation and gloss generation
+        |
+        v
+Validated NSL sign dictionary lookup
+        |
+        v
+Sign animation retrieval
+        |
+        v
+NSL animation playback
+
+C. GLOSS TRANSLATION REQUIREMENTS
+
+1. The contextual interpretation service must produce structured
+   semantic information that the NSL translation service can consume.
+
+2. The gloss translator must receive the resolved meaning,
+   not merely the original isolated English words.
+
+3. Use contextual meaning when selecting the appropriate NSL
+   lexical meaning and available sign representation.
+
+4. Do not select signs based exclusively on isolated English
+   dictionary meanings when conversational context establishes
+   a different meaning.
+
+5. Preserve the distinction between English sentence structure
+   and NSL linguistic structure.
+
+6. Do not simply translate English words one after another
+   and call the result NSL.
+
+7. Where sufficient validated NSL linguistic resources exist,
+   generate the appropriate gloss sequence.
+
+8. Where the required sign or linguistic structure is unavailable,
+   explicitly report the limitation.
+
+9. Do not invent signs, glosses or NSL grammatical rules.
+
+10. If context is insufficient to resolve an ambiguous expression,
+    preserve the uncertainty and request clarification or report
+    the ambiguity rather than silently selecting a meaning.
+
+D. CONVERSATION-SPECIFIC CONTEXT
+
+1. Maintain separate contextual state for every conversation.
+2. Persist relevant contextual information.
+3. Restore context when an existing conversation is reopened.
+4. Start new conversations with clean contextual state.
+5. Prevent context from leaking between conversations.
+6. Manage context-window length to prevent unlimited growth.
+7. Pass only relevant previous messages to the translation
+   processing system.
+8. Preserve the user's original input alongside the resolved
+   semantic interpretation.
+
+E. EXAMPLE OF EXPECTED BEHAVIOUR
+
+Conversation:
+
+User:
+"I went to the bank yesterday."
+
+SYNC:
+Processes the sentence and generates the available NSL translation.
+
+User:
+"I deposited some money there."
+
+SYNC:
+Uses the preceding context to understand that "there"
+refers to the bank.
+
+The translation pipeline should resolve the reference before
+generating the NSL gloss.
+
+IMPORTANT:
+
+Do not claim that context-aware translation is implemented
+simply because messages are saved.
+
+The resolved semantic information must actually reach the
+gloss translation service.
+
+Inspect the existing:
+
+- backend/app/services/context.py
+- backend/app/services/nsl_translation.py
+- backend/app/services/sign_lookup.py
+
+Extend the existing architecture rather than creating
+a disconnected translation system.
+
+==================================================
+PART 5 — SETTINGS PAGE
+==================================================
+
+Combine the useful functionality of the existing Profile
+and Settings pages.
+
+The new SETTINGS page should provide an organised location for:
+
+- User profile information, where already supported.
+- Account settings, where already supported.
+- Application preferences.
+- Audio and microphone preferences.
+- Sign animation playback preferences.
+- Backend connection status.
+- Relevant application information.
+
+Remove duplicate profile and settings interfaces.
+
+Do not invent account management or authentication features
+that do not already exist.
+
+==================================================
+PART 6 — ANDROID TOP SAFE AREA CORRECTION
+==================================================
+
+The Android application currently has a top-spacing problem.
+
+Some content overlaps with the Android status bar, where the
+time, battery and network indicators appear.
+
+Fix the underlying cause.
+
+REQUIREMENTS:
+
+1. Inspect the existing Capacitor configuration.
+2. Inspect the Android status bar and WebView layout.
+3. Implement correct safe-area handling.
+4. Use CSS env(safe-area-inset-top) where appropriate.
+5. Ensure the main application container and page headers
+   start below the Android status bar.
+6. Ensure the logo, header, buttons and page content remain visible.
+7. Avoid arbitrary margins applied separately to every page.
+8. Do not introduce unnecessary top spacing on desktop web.
+9. Check keyboard resizing and scrolling.
+10. Ensure bottom navigation remains correctly positioned.
+11. Test the changes on the connected physical Android device.
+
+==================================================
+PART 7 — VISUAL DESIGN AND RESPONSIVENESS
+==================================================
+
+Preserve SYNC's existing visual identity.
+
+Do not unnecessarily redesign the entire application.
+
+The new interface should be modern, clean and consistent.
+
+Pay particular attention to:
+
+- Chat message layout.
+- Message input area.
+- Microphone button.
+- Sign animation presentation.
+- Conversation list.
+- Conversation titles.
+- Bottom navigation.
+- Settings organisation.
+- Responsive desktop and mobile layouts.
+- Android safe areas.
+
+Ensure that the conversation input remains accessible when
+the Android keyboard opens.
+
+Ensure that the message area scrolls appropriately as
+conversations grow.
+
+==================================================
+PART 8 — DATABASE, PERSISTENCE AND DATA PROTECTION
+==================================================
+
+Before modifying the database:
+
+1. Inspect existing tables and relationships.
+2. Identify existing conversation and user data.
+3. Preserve existing recordings.
+4. Preserve dictionary entries.
+5. Preserve recording metadata.
+6. Preserve MediaPipe models.
+7. Create migrations where necessary.
+8. Do not drop existing tables or delete user data.
+9. Ensure compatibility with existing backend services.
+
+Persist conversations, messages and relevant contextual
+information using the existing PostgreSQL infrastructure.
+
+Do not store unnecessary copies of information that can
+be derived from existing records.
+
+If the current application does not have authentication
+or user isolation, document this limitation and avoid
+claiming multi-user security has been implemented.
+
+==================================================
+PART 9 — TESTING AND REGRESSION
+==================================================
+
+BACKEND TESTS:
+
+Test:
+
+- Conversation creation.
+- Message persistence.
+- Conversation retrieval.
+- Conversation-specific context.
+- Context restoration.
+- Conversation isolation.
+- Conversation renaming.
+- Conversation deletion.
+- Contextual ambiguity resolution.
+- Resolved meaning reaching the gloss translation service.
+- Existing translation endpoints.
+- Existing audio transcription endpoints.
+- Existing sign animation endpoints.
+
+FRONTEND TESTS:
+
+Run:
+
+- TypeScript checks.
+- ESLint.
+- Production build.
+
+Test:
+
+- Navigation.
+- New conversation creation.
+- Message submission.
+- Conversation restoration.
+- Conversation switching.
+- Conversation search.
+- Conversation renaming.
+- Conversation deletion.
+- Context-aware translation.
+- Audio recording.
+- Audio upload.
+- Sign animation playback.
+- Settings functionality.
+- Responsive layouts.
+
+ANDROID TESTS:
+
+Run:
+
+- Capacitor sync.
+- Android APK build.
+- Installation on connected physical phone.
+- Top safe-area correction.
+- Bottom navigation.
+- Keyboard behaviour.
+- Microphone permissions.
+- Audio recording.
+- Backend connectivity.
+- Context-aware translation.
+- Conversation persistence after closing and reopening
+  the application.
+
+Verify that the web application still works after all changes.
+
+==================================================
+PART 10 — STRICT IMPLEMENTATION RULES
+==================================================
+
+- Preserve React, Vite, TypeScript and Capacitor.
+- Do not migrate to React Native or Expo.
+- Do not rewrite the entire application.
+- Do not remove working speech recognition.
+- Do not remove NSL animation functionality.
+- Do not invent NSL signs or glosses.
+- Do not claim unsupported phrases are translated.
+- Do not expose API keys or credentials.
+- Do not introduce unnecessary dependencies.
+- Do not destroy existing database records.
+- Do not create duplicate services unnecessarily.
+- Inspect existing code before modifying it.
+- Make changes incrementally.
+- Apply the same interface changes to web and Android.
+- Fix root causes rather than applying temporary workarounds.
+- Keep backend responsibilities separate from frontend presentation.
+
+==================================================
+PART 11 — FINAL DELIVERABLE
+==================================================
+
+Provide a detailed implementation report covering:
+
+1. New application navigation and page structure.
+2. Pages and routes removed.
+3. New conversation architecture.
+4. Database changes and migrations.
+5. How conversation-specific context is maintained.
+6. How contextual interpretation reaches NSL gloss generation.
+7. How ambiguous words and references are resolved.
+8. How conversations and messages persist.
+9. Settings and profile consolidation.
+10. Android safe-area correction.
+11. Files created, modified and removed.
+12. Backend test results.
+13. Frontend test results.
+14. Physical Android testing results.
+15. Remaining limitations and unverified functionality.
+
+Do not mark the milestone complete until the actual
+implementation and regression testing have been performed.
+
+If any requirement cannot be implemented reliably with
+the existing NSL linguistic resources, explain the limitation
+instead of fabricating functionality.

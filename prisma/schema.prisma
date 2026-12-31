@@ -181,3 +181,32 @@ model AsrEvaluationSample {
   @@index([runId])
   @@map("asr_evaluation_samples")
 }
+
+model Conversation {
+  id           String    @id @default(uuid())
+  title        String
+  contextJson  Json?     @map("context_json")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  messages     Message[]
+
+  @@index([updatedAt])
+  @@map("conversations")
+}
+
+model Message {
+  id                String       @id @default(uuid())
+  conversationId    String       @map("conversation_id")
+  conversation      Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role              String
+  inputText         String?      @map("input_text")
+  transcriptText    String?      @map("transcript_text")
+  audioFileName     String?      @map("audio_file_name")
+  transcriptionJson Json?        @map("transcription_json")
+  interpretationJson Json?       @map("interpretation_json")
+  translationJson   Json?        @map("translation_json")
+  createdAt         DateTime     @default(now()) @map("created_at")
+
+  @@index([conversationId, createdAt])
+  @@map("messages")
+}

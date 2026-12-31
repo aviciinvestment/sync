@@ -1,12 +1,14 @@
-﻿import type {
+import { API_BASE } from "@/lib/apiConfig"
+import type {
   AnimationResponse,
+  ConversationDetail,
+  ConversationMessageResponse,
+  ConversationSummary,
   SignSummary,
   SpeechTranslationResponse,
   TranscriptionResponse,
   TranslationResponse,
 } from "@/types/animation"
-
-const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, "") || "http://localhost:8000"
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response
@@ -81,4 +83,49 @@ export async function translateVoiceNote(file: File, language?: string): Promise
   if (language) params.set("language", language)
   const query = params.toString() ? `?${params.toString()}` : ""
   return requestJson<SpeechTranslationResponse>(`/voice-notes/translate${query}`, { method: "POST", body: form })
+}
+
+export async function listConversations(): Promise<ConversationSummary[]> {
+  const data = await requestJson<{ conversations: ConversationSummary[] }>("/conversations")
+  return data.conversations
+}
+
+export function createConversation(title?: string): Promise<ConversationSummary> {
+  return requestJson<ConversationSummary>("/conversations", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(title ? { title } : {}),
+  })
+}
+
+export function getConversation(conversationId: string): Promise<ConversationDetail> {
+  return requestJson<ConversationDetail>(`/conversations/${encodeURIComponent(conversationId)}`)
+}
+
+export function renameConversation(conversationId: string, title: string): Promise<ConversationSummary> {
+  return requestJson<ConversationSummary>(`/conversations/${encodeURIComponent(conversationId)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title }),
+  })
+}
+
+export function deleteConversation(conversationId: string): Promise<{ deleted: boolean; id: string }> {
+  return requestJson<{ deleted: boolean; id: string }>(`/conversations/${encodeURIComponent(conversationId)}`, {
+    method: "DELETE",
+  })
+}
+
+export function postConversationMessage(
+  conversationId: string,
+  payload: { text?: string; file?: File; language?: string },
+): Promise<ConversationMessageResponse> {
+  const form = new FormData()
+  if (payload.text) form.append("text", payload.text)
+  if (payload.file) form.append("file", payload.file)
+  if (payload.language) form.append("language", payload.language)
+  return requestJson<ConversationMessageResponse>(
+    `/conversations/${encodeURIComponent(conversationId)}/messages`,
+    { method: "POST", body: form },
+  )
 }

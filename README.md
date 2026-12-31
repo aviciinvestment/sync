@@ -223,3 +223,59 @@ All three scripts resolve `data/` and `models/` from the repository root, so the
 - Most recordings lack a `sign_id` in metadata, so `inspect_data.py` cross-references cannot be resolved for them; Phase 2 matches via recording labels and the single dictionary entry.
 - The prototype `sync_avatar.glb` is a technical placeholder with generic movements, not validated NSL signs.
 - `npm run lint` has one pre-existing warning in `frontend/src/components/ui/button.tsx:43`; `npm run build` has a chunk-size warning for the lazy-loaded `AvatarStage` bundle.
+
+## Android (Capacitor)
+
+The existing React/Vite frontend is wrapped for Android with Capacitor (app id com.sync.nsl, app name SYNC). The web app remains the same.
+
+### Requirements
+- Node.js 22+ (Capacitor 8 requires Node >= 22)
+- Java/JDK 21
+- Android SDK installed (Android platform 34/36 and build-tools available)
+- ANDROID_HOME or ANDROID_SDK_ROOT set to your Android SDK (example: C:\Users\HP\AppData\Local\Android\Sdk)
+
+### API URL for Android
+Android cannot use localhost to reach the backend running on your computer.
+- Web dev default: http://localhost:8000
+- Android emulator (backend on the same Windows machine): http://10.0.2.2:8000 (default when no VITE_API_BASE_URL is set on native)
+- Physical Android device on same Wi-Fi as the backend machine: http://<YOUR_COMPUTER_LAN_IP>:8000
+
+Set before building/syncing:
+`powershell
+cd frontend
+copy .env.example .env
+# edit .env and set VITE_API_BASE_URL
+`
+
+Run the backend so a phone/emulator can reach it:
+`powershell
+.\.venv\Scripts\Activate.ps1
+cd backend
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+`
+
+### Android commands
+`powershell
+cd frontend
+npm run build
+npx cap sync android
+npx cap open android      # optional, opens Android Studio
+`
+
+Build debug APK (Windows, with Android SDK installed):
+`powershell
+cd frontend
+npm run build
+npx cap sync android
+cd android
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+.\gradlew.bat assembleDebug
+`
+
+APK output:
+rontend/android/app/build/outputs/apk/debug/app-debug.apk
+
+### Notes
+- Microphone and internet permissions are declared for foreground voice-note recording/upload.
+- No background microphone service or overlay is implemented in this milestone.
+- Do not put Groq keys in frontend env/files; Groq stays on the backend.
